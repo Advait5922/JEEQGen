@@ -38,9 +38,9 @@ DEFAULT_PRICES = {
 }
 DEFAULT_SETTINGS = {
     "paused": False,
-    "daily_usd_cap": 1.00,          # whole app, per UTC day
-    "monthly_usd_cap": 10.00,       # whole app, per calendar month (UTC)
-    "user_daily_usd_cap": 0.25,     # one student, per UTC day
+    "daily_usd_cap": 3.00,          # whole app, per UTC day
+    "monthly_usd_cap": 15.00,       # whole app, per calendar month (UTC)
+    "user_daily_usd_cap": 1.00,     # one student, per UTC day (a JEE Advanced set costs ~$0.30 with gpt-5.4)
     "alert_pct": 80,                # Maruti turns amber above this share of a cap
     "balance_usd": None,            # credit balance you saw on platform.openai.com ...
     "balance_set_at": None,         # ... and when (ISO). Remaining = balance - spend since then
@@ -210,10 +210,16 @@ class LimitReached(BudgetExceeded):
     pass
 
 
+_admitted = deque(maxlen=2000)       # request ids already let through: never cut an action off half-way
+
+
 def _guard(ctx: dict):
     s = get_settings()
     op = ctx.get("op") or ""
     if op == "Credit probe":
+        return
+    req = ctx.get("req")
+    if req and req in _admitted and not s.get("paused"):
         return
     with _lock:
         day_usd, month_usd = _state["day_usd"], _state["month_usd"]
@@ -226,6 +232,8 @@ def _guard(ctx: dict):
         raise LimitReached("This month's AI budget for JEEQGen is used up.")
     if ctx.get("user") and s.get("user_daily_usd_cap") and user_usd >= s["user_daily_usd_cap"]:
         raise LimitReached("You've reached today's free AI allowance. It resets at 05:30 IST.")
+    if req:
+        _admitted.append(req)
 
 
 # ── request context (pure ASGI middleware: survives into threads and jobs) ───

@@ -95,6 +95,20 @@ class Metering(unittest.TestCase):
         self.assertIn("paused", (r.json().get("error") or r.text).lower())
         self.m.update_settings({"paused": False})
 
+    def test_2b_admitted_action_is_not_cut_off(self):
+        self.m.update_settings({"daily_usd_cap": 0, "user_daily_usd_cap": 0, "paused": False})
+        from config.llm import USAGE_CTX
+        tok = USAGE_CTX.set({"op": "Generate set", "user": "x", "req": "r-1"})
+        try:
+            self.m._guard({"op": "Generate set", "user": "x", "req": "r-1"})          # admitted under the cap
+            self.m.update_settings({"daily_usd_cap": 0.0000001})
+            self.m._guard({"op": "Generate set", "user": "x", "req": "r-1"})          # same action continues
+            with self.assertRaises(self.m.LimitReached):
+                self.m._guard({"op": "Generate set", "user": "x", "req": "r-2"})      # a new action is blocked
+        finally:
+            USAGE_CTX.reset(tok)
+            self.m.update_settings({"daily_usd_cap": 0})
+
     def test_3_per_student_cap(self):
         self.m.update_settings({"user_daily_usd_cap": 0.0000001})
         r = self.c.post("/solve-detailed", data={"question": "q2?", "subject": "Physics", "goal": "JEE Mains"})
