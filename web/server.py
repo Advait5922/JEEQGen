@@ -90,6 +90,7 @@ COOKIE = "jeeqgen_session"
 
 # ── usage metering + Maruti (owner's monitor) ───────────────────────────────
 from web import metering, backup, engagement          # noqa: E402
+from web import trial as trial_mod                     # noqa: E402  (live-trial gating)
 from web.maruti import router as maruti_router        # noqa: E402
 
 metering.init()
@@ -106,6 +107,58 @@ def _user_from_scope(scope) -> str:
 
 
 app.add_middleware(metering.UsageContextMiddleware, user_from_scope=_user_from_scope)
+
+# ── live-trial UX: banner + gentle modal, injected only for trial sessions ───
+_TRIAL_SNIPPET = """
+<div id="jqTrialBar">🎓 JEEQ&nbsp;Gen free trial · <b>__GEN__</b> set(s) &amp; <b>__ATT__</b> attempt(s) left</div>
+<div id="jqTrialModal"><div class="bx"><div class="hd">🎓 JEEQ&nbsp;Gen trial</div>
+<p id="jqTrialMsg"></p><button onclick="document.getElementById('jqTrialModal').style.display='none'">Got it</button></div></div>
+<style>
+#jqTrialBar{position:fixed;left:12px;bottom:12px;z-index:9998;background:rgba(18,26,40,.94);
+ border:1px solid #2d3c58;color:#cfe0f5;font:600 13px/1.3 system-ui,sans-serif;padding:9px 14px;
+ border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#jqTrialModal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(4,8,14,.68);
+ align-items:center;justify-content:center;padding:22px}
+#jqTrialModal .bx{max-width:400px;background:#121a28;border:1px solid #2d3c58;border-radius:18px;
+ padding:24px;text-align:center;font-family:system-ui,sans-serif}
+#jqTrialModal .hd{font-weight:800;font-size:18px;color:#e8eef6;margin-bottom:8px}
+#jqTrialModal p{color:#aab8cf;font-size:15px;line-height:1.6;margin:0 0 18px}
+#jqTrialModal button{background:linear-gradient(135deg,#818cf8,#22d3ee);color:#06121a;border:none;
+ border-radius:11px;padding:12px 26px;font-weight:700;font-size:15px;cursor:pointer}
+</style>
+<script>(function(){var _f=window.fetch;window.fetch=function(){return _f.apply(this,arguments).then(function(r){
+ if(r&&r.status===402){r.clone().json().then(function(d){jqTrial((d&&d.error)||'')}).catch(function(){
+   r.clone().text().then(jqTrial).catch(function(){jqTrial('')})});}return r;});};
+ window.jqTrial=function(m){var el=document.getElementById('jqTrialMsg');if(!el)return;
+  el.textContent=m||'If you\\'d like full access, email akshatsinghakshat77@gmail.com';
+  document.getElementById('jqTrialModal').style.display='flex';};})();</script>
+"""
+
+
+@app.middleware("http")
+async def _trial_ux(request: Request, call_next):
+    resp = await call_next(request)
+    try:
+        tok = request.cookies.get(COOKIE)
+        uname = unsign(tok) if tok else None
+        if not uname or not trial_mod.is_trial(uname):
+            return resp
+        if "text/html" not in (resp.headers.get("content-type") or ""):
+            return resp
+        from starlette.responses import Response as _Resp
+        body = b""
+        async for chunk in resp.body_iterator:
+            body += chunk
+        text = body.decode("utf-8", "ignore")
+        headers = dict(resp.headers); headers.pop("content-length", None)
+        if "</body>" in text:
+            st = trial_mod.state(uname)
+            snip = _TRIAL_SNIPPET.replace("__GEN__", str(st["gen_left"])).replace("__ATT__", str(st["attempt_left"]))
+            text = text.replace("</body>", snip + "</body>", 1)
+        return _Resp(text.encode("utf-8"), status_code=resp.status_code, headers=headers,
+                     media_type=resp.headers.get("content-type"))
+    except Exception:
+        return resp
 
 
 def _get_username(request: Request) -> str | None:
@@ -138,9 +191,17 @@ def _limited(action: str, request: Request, username: str | None):
                                                     f"'{action}' actions per hour. Try again in ~{mins} min.")
 
 
+def _trial(action: str, username: str | None):
+    """Enforce the GrowthGap live-trial budget. action: generate|attempt|solve|other.
+    Raises a friendly 402 when the trial is spent; a no-op for normal users."""
+    ok, msg = trial_mod.check(action, username or "")
+    if not ok:
+        raise HTTPException(status_code=402, detail=msg)
+
+
 @app.exception_handler(HTTPException)
 async def _http_exc(request: Request, exc: HTTPException):
-    wants_json = "application/json" in (request.headers.get("accept") or "") or request.url.path.startswith(("/api/", "/quick-check", "/hint", "/submit-solution", "/regrade"))
+    wants_json = "application/json" in (request.headers.get("accept") or "") or request.url.path.startswith(("/api/", "/quick-check", "/hint", "/submit-solution", "/regrade", "/solve-detailed"))
     if wants_json:
         return JSONResponse({"error": exc.detail, "ok": False}, status_code=exc.status_code)
     return _render_template("error.html", {"request": request, "message": exc.detail, "code": exc.status_code,
@@ -170,6 +231,14 @@ async def login_page(request: Request):
 async def start(request: Request, nickname: str = Form("")):
     username = create_guest(nickname)
     return _set_session(RedirectResponse(url="/home", status_code=303), request, username)
+
+
+@app.get("/try")
+async def try_live(request: Request):
+    """Entry point from GrowthGap: a fresh guest with a small live-trial budget."""
+    username = create_guest("Guest")
+    trial_mod.start(username)
+    return _set_session(RedirectResponse(url="/home?trial=1", status_code=303), request, username)
 
 
 @app.get("/resume")
@@ -415,6 +484,7 @@ async def generate(request: Request, goal: str = Form(...), subject: str = Form(
     if not topics_list:
         return RedirectResponse(url="/home?err=topics", status_code=303)
     _limited("generate", request, username)
+    _trial("generate", username)
     job = start_job(username, _GEN_STAGES,
                     lambda j: _run_generation(j, username, goal, subject, chemistry_subsubject, topics_list))
     return RedirectResponse(url=f"/generating/{job.id}", status_code=303)
@@ -431,6 +501,7 @@ async def smart_practice(request: Request, goal: str = Form("JEE Advanced"), sub
     if not topics_list:
         return RedirectResponse(url="/home?err=notopics", status_code=303)
     _limited("generate", request, username)
+    _trial("generate", username)
     job = start_job(username, _GEN_STAGES, lambda j: _run_generation(j, username, goal, subject, "", topics_list))
     return RedirectResponse(url=f"/generating/{job.id}", status_code=303)
 
@@ -493,6 +564,7 @@ async def solve(request: Request, question: str = Form(...), subject: str = Form
     if not username:
         return RedirectResponse(url="/", status_code=303)
     _limited("solve", request, username)
+    _trial("solve", username)
     ref = get_reference_solution(question)
     raw = await asyncio.to_thread(solve_question, question, subject, goal, None, ref)
     return _render_template("answer.html", {"request": request, "question": question,
@@ -519,6 +591,7 @@ async def quick_check(request: Request, question: str = Form(...), answer: str =
     if not username:
         return JSONResponse({"error": "Not signed in"}, status_code=401)
     _limited("quick", request, username)
+    _trial("attempt", username)
     ref = get_reference_solution(question)
     if not ref:
         return JSONResponse({"ok": False, "error": "No verified answer stored for this question."}, status_code=404)
@@ -611,6 +684,7 @@ async def submit_solution(request: Request, background_tasks: BackgroundTasks, q
     if len(images) > MAX_IMAGES:
         return JSONResponse({"error": f"Please upload at most {MAX_IMAGES} pages."}, status_code=400)
     _limited("submit", request, username)
+    _trial("attempt", username)
 
     image_payload = []
     for img in images:
@@ -641,6 +715,7 @@ async def regrade(request: Request, weakness_id: int, transcript: str = Form(...
     if not entry:
         return JSONResponse({"error": "Not found"}, status_code=404)
     _limited("regrade", request, username)
+    _trial("attempt", username)
     steps = steps_from_text(transcript[:6000])
     if not steps:
         return JSONResponse({"error": "The transcription is empty."}, status_code=400)
@@ -673,6 +748,7 @@ async def solve_detailed(request: Request, question: str = Form(...), subject: s
     if not username:
         return JSONResponse({"error": "Not signed in"}, status_code=401)
     _limited("solve", request, username)
+    _trial("solve", username)
     try:
         wid_int = int(weakness_id) if weakness_id else None
     except (TypeError, ValueError):
