@@ -1,5 +1,5 @@
 """
-Live-trial gating for JEEQ Gen.
+Live-trial gating for JEEQGen.
 
 A visitor who arrives from GrowthGap's "try it live" button becomes a *trial*
 session with a small budget:
@@ -76,16 +76,16 @@ def _consume(username: str, column: str, cap: int) -> bool:
 
 # ---- messages ----
 def _msg_caps():
-    return (f"That's the end of your free JEEQ Gen trial \U0001f64f  "
+    return (f"That's the end of your free JEEQGen trial \U0001f64f  "
             f"You've used your {GEN_CAP} question sets and {ATTEMPT_CAP} graded attempts. "
             f"If you'd like to keep going with full access, email {CONTACT} and I'll set you up.")
 
 def _msg_solutions():
-    return (f"Full step-by-step solutions are part of full JEEQ Gen access \U0001f64f  "
+    return (f"Full step-by-step solutions are part of full JEEQGen access \U0001f64f  "
             f"If you'd like them, email {CONTACT} and I'll get you set up.")
 
 def _msg_other():
-    return (f"That feature needs full JEEQ Gen access \U0001f64f  "
+    return (f"That feature needs full JEEQGen access \U0001f64f  "
             f"If you're interested, email {CONTACT} and I'll set you up.")
 
 

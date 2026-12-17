@@ -110,8 +110,8 @@ app.add_middleware(metering.UsageContextMiddleware, user_from_scope=_user_from_s
 
 # ── live-trial UX: banner + gentle modal, injected only for trial sessions ───
 _TRIAL_SNIPPET = """
-<div id="jqTrialBar">🎓 JEEQ&nbsp;Gen free trial · <b>__GEN__</b> set(s) &amp; <b>__ATT__</b> attempt(s) left</div>
-<div id="jqTrialModal"><div class="bx"><div class="hd">🎓 JEEQ&nbsp;Gen trial</div>
+<div id="jqTrialBar">🎓 JEEQGen free trial · <b>__GEN__</b> set(s) &amp; <b>__ATT__</b> attempt(s) left</div>
+<div id="jqTrialModal"><div class="bx"><div class="hd">🎓 JEEQGen trial</div>
 <p id="jqTrialMsg"></p><button onclick="document.getElementById('jqTrialModal').style.display='none'">Got it</button></div></div>
 <style>
 #jqTrialBar{position:fixed;left:12px;bottom:12px;z-index:9998;background:rgba(18,26,40,.94);
