@@ -48,7 +48,13 @@ python -m eval.run_eval            # needs your API key; prints verdict accuracy
 The benchmark pages are synthetic (rendered handwriting-like text), a proxy. For a real number add 20–30 photos of real student work.
 
 ## Deploy free
-**Hugging Face Spaces (Docker, free):** create a Space → SDK *Docker* → push this repo → *Settings → Variables and secrets*: add `OPENAI_API_KEY` (secret), `LLM_PROVIDER=openai`, `JEEQGEN_ADMIN_KEY`, `JEEQGEN_DAILY_CALL_CAP`. Public URL: `https://<user>-<space>.hf.space`.
+**Hugging Face Spaces (free tier = Gradio SDK on ZeroGPU):** create a *Gradio* Space and add this 3-line `app.py`:
+```python
+import os, subprocess, sys
+subprocess.run("test -d src/.git || git clone --depth 1 -q https://github.com/Advait5922/JEEQGen.git src; git -C src pull -q --ff-only", shell=True)
+sys.path.insert(0, os.path.abspath("src")); exec(open("src/hf_space.py").read())
+```
+The Space pulls the latest code from GitHub on every restart. (Docker Spaces, if your plan has them: create a Space → SDK *Docker* → push this repo → *Settings → Variables and secrets*: add `OPENAI_API_KEY` (secret), `LLM_PROVIDER=openai`, `JEEQGEN_ADMIN_KEY`, `JEEQGEN_DAILY_CALL_CAP`. Public URL: `https://<user>-<space>.hf.space`.)
 **Render (free):** New → Blueprint → this repo (`render.yaml`), then set the secrets in the dashboard.
 
 Notes for a public instance
