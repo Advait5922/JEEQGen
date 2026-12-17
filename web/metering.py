@@ -35,6 +35,10 @@ DEFAULT_PRICES = {
     "gpt-5.5": [5.00, 0.50, 30.00],
     "gpt-4.1": [2.00, 0.50, 8.00],
     "gpt-4o": [2.50, 1.25, 10.00],
+    # DeepInfra open models (Dec 2026 list prices); cached == input (no prompt cache on these).
+    "Qwen/Qwen2.5-72B-Instruct": [0.36, 0.36, 0.40],
+    "Qwen/Qwen2.5-VL-32B-Instruct": [0.20, 0.20, 0.60],
+    "Qwen/Qwen2.5-7B-Instruct": [0.04, 0.04, 0.10],
 }
 DEFAULT_SETTINGS = {
     "paused": False,
