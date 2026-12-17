@@ -13,6 +13,7 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 os.chdir(SRC)
 
+os.environ["GRADIO_SSR_MODE"] = "false"   # Gradio's Node SSR server would otherwise grab port 7860
 import gradio as gr                     # noqa: E402
 import uvicorn                          # noqa: E402
 from web.server import app as api       # noqa: E402
@@ -27,7 +28,10 @@ if os.environ.get("JEEQGEN_USE_SPACES") == "1":
 with gr.Blocks(title="JEEQGen status") as status:
     gr.Markdown("### JEEQGen is running – open the app at [/](/)")
 
-application = gr.mount_gradio_app(api, status, path="/status")
+try:
+    application = gr.mount_gradio_app(api, status, path="/status", ssr_mode=False)
+except TypeError:
+    application = gr.mount_gradio_app(api, status, path="/status")
 
 import socket                           # noqa: E402
 PORT = int(os.environ.get("PORT", 7860))
