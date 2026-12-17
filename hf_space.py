@@ -18,12 +18,14 @@ import gradio as gr                     # noqa: E402
 import uvicorn                          # noqa: E402
 from web.server import app as api       # noqa: E402
 
-if os.environ.get("JEEQGEN_USE_SPACES") == "1":
-    import spaces                       # optional: some ZeroGPU runtimes want one GPU-decorated function
+try:                                    # ZeroGPU refuses to start without one @spaces.GPU function (never called)
+    import spaces
 
     @spaces.GPU
     def _noop():
         return "ok"
+except ImportError:
+    pass
 
 with gr.Blocks(title="JEEQGen status") as status:
     gr.Markdown("### JEEQGen is running – open the app at [/](/)")
