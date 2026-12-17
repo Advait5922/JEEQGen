@@ -7,7 +7,7 @@ validate_questions(state) → state
 import copy
 from datetime import datetime
 
-from config.llm import chat, LLM_REASONING
+from config.llm import chat, LLM_REASONING, LLM_GENERATOR, role_model
 from prompts.validation import build_validation_prompt
 
 
@@ -33,7 +33,7 @@ def validate_questions(state: dict) -> dict:
         new_state["validated_questions"] = chat(
             [{"role": "system", "content": system_prompt},
              {"role": "user",   "content": "Validate and modify the questions as needed."}],
-            model=LLM_REASONING, temperature=0.3,
+            model=role_model("generator"), temperature=0.3,
         )
         debug_info.append("Questions validated successfully.")
     except Exception as e:

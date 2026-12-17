@@ -91,6 +91,22 @@ else:
     LLM_FAST      = os.getenv("LLM_FAST",      "gpt-5.4-mini")
     LLM_VISION    = os.getenv("LLM_VISION",    "gpt-5.4-mini")
 LLM_PROVIDER = _use
+# Question writing and question auditing can use a stronger model than grading (see eval/RESULTS.md).
+# Writer (eval/gen_eval.py, first-pass pass rate under the strict auditor): gpt-5.4-mini 0-1/9, gpt-5.4 1-3/9,
+# gpt-5.5 0-4/9 at ~5x gpt-5.4's cost. gpt-5.4 is the default; switch live in Maruti -> Settings -> AI models.
+LLM_GENERATOR = os.getenv("LLM_GENERATOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+# Auditor (contradiction / impossible-data check, eval/audit_eval.py): gpt-5.4 caught 5/5 broken live questions with
+# 0/5 false alarms at ~$0.009 per question (gpt-5.5: same accuracy, 5x the price; gpt-5.4-mini: 4-5/5).
+LLM_AUDITOR = os.getenv("LLM_AUDITOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+
+MODEL_ROUTER: dict = {}       # live overrides set from Maruti: {"generator": "gpt-5.5", "auditor": "gpt-5.4"}
+
+
+def role_model(role: str) -> str:
+    """Model for a pipeline role, honouring the owner's live choice in Maruti."""
+    default = {"generator": LLM_GENERATOR, "auditor": LLM_AUDITOR, "reasoning": LLM_REASONING,
+               "fast": LLM_FAST, "vision": LLM_VISION}[role]
+    return (MODEL_ROUTER.get(role) or "").strip() or default
 
 # ── Mixed providers: any model name may be written "provider:model", e.g.
 #    LLM_VISION=openai:gpt-5.4   LLM_REASONING=groq:openai/gpt-oss-120b
@@ -191,7 +207,7 @@ LIMIT_GUARDS: list = []       # fn(ctx: dict) -> None, raises BudgetExceeded to 
 
 _STAGE_NAMES = {
     "transcribe_images": "Read handwriting", "judge_transcript": "Compare steps", "_verify_one": "Double-check error",
-    "_solve_once": "Answer key solve", "generate_question_workflow": "Question workflow", "_rubric": "Question QC",
+    "_solve_once": "Answer key solve", "_semantic_same": "Answer key agreement", "consistency_audit": "Question audit", "generate_question_workflow": "Question workflow", "_rubric": "Question QC",
     "question_generator": "Write questions", "validator": "Polish questions", "latex_renderer": "LaTeX format",
     "scorer": "Repair question", "solve_question": "Worked solution", "check_typed_answer": "Typed-answer check",
 }

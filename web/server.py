@@ -351,6 +351,18 @@ def _run_generation(job, username, goal, subject, chemistry_subsubject, topics_l
     job.set_stage("verify")
     final_list, ver, scores = _quality_loop(final_list, goal, subject, topics_list, chunks, weakness_labels, job, debug)
 
+    # Never show a question with a CONTENT flaw (contradiction, missing data, ambiguous, no agreed answer).
+    # Ones that only missed the difficulty band are kept, with the "couldn't fully verify" note.
+    _FATAL = ("contradictory", "missing data", "not uniquely", "disagreed", "not well-posed", "could not be solved",
+              "definite answer", "numerical methods", "inconsistent", "outside the syllabus")
+    keep = [i for i, v in enumerate(ver) if v.get("verified") is not False or
+            not any(f in " ".join(v.get("reasons", [])).lower() for f in _FATAL)]
+    withheld = len(final_list) - len(keep)
+    if keep and withheld:
+        final_list, ver = [final_list[i] for i in keep], [ver[i] for i in keep]
+        scores = [scores[i] for i in keep] if scores and len(scores) > max(keep) else scores
+        debug.append(f"Withheld {withheld} question(s) that failed content checks after repair.")
+
     job.set_stage("save")
     meta = []
     for q, v in zip(final_list, ver):
@@ -369,7 +381,7 @@ def _run_generation(job, username, goal, subject, chemistry_subsubject, topics_l
     store_questions(username, goal, subject, final_list)
     save_last_generation(username, goal, subject, topics_list, final_list, scores, meta)
     n_ok = sum(1 for m in meta if m["verified"])
-    return {"redirect": "/last-questions", "count": len(final_list), "verified": n_ok}
+    return {"redirect": "/last-questions", "count": len(final_list), "verified": n_ok, "withheld": withheld}
 
 
 def _make_hints(wf: dict) -> List[str]:

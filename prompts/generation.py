@@ -118,6 +118,16 @@ QUESTION MIX (MANDATORY):
 - Include a mix of theoretical, numerical, and application-style items.
 
 
+DIFFICULTY FLOOR (an independent examiner rejects anything below it):
+- Match real JEE Advanced papers: at least three linked steps or one genuinely non-obvious insight; mixing two
+  chapters is encouraged. A strong student should need 6-10 minutes.
+- TOO EASY, never write: textbook standard results (int_0^pi x sin x/(1+cos^2 x)), single-formula problems
+  (rolling acceleration of a cylinder under a central force), one-step energy conservation.
+- Every condition you state must be CONSISTENT with the rest of the data: derive each stated fact (where the
+  body stops, which way a force points, limiting speeds) from the other data before writing it. Never add
+  "it is observed that ..." conditions you have not verified.
+- Every requested answer must be obtainable in closed form by hand (no numerical integration).
+
 ANSWERABILITY CONTRACT (NON-NEGOTIABLE - every question is independently solved by two examiners and
 rejected if they disagree):
 - Before writing a question, solve it yourself. Keep it only if you reach ONE definite final answer.
@@ -173,7 +183,7 @@ Create exactly 10 JEE Main-level questions that are concise, standard, and genui
 The difficulty should be moderate and the solution path should be clear.
 
 CRITICAL DESIGN RULES:
-1. Keep the questions at the JEE Main level: concise, formula-driven, and checkable.
+1. Keep the questions at the JEE Main level: concise and checkable, but never a bare formula plug-in.
 2. Do not make them too abstract or too long.
 3. Each question must be self-contained and have a unique answer.
 4. Avoid hidden assumptions or missing data.
@@ -188,6 +198,14 @@ QUESTION MIX (MANDATORY):
 - 2 multiple-choice questions.
 - 2 application/scenario questions.
 
+
+DIFFICULTY FLOOR (an independent examiner rejects anything below it):
+- Match real JEE Main shift papers (2023-2026), NOT NCERT in-text exercises. Each question needs at least two
+  linked steps or two combined ideas (e.g. limiting reagent + percentage yield; stoichiometry + gas law;
+  equivalent resistance + power; Vieta + an identity).
+- TOO EASY, never write: one-line recall ("moles in 8.8 g CO2", "molecular formula from CH2O and 180"),
+  definitions, single formula plug-ins, "which statement is correct" about basic facts.
+- Conceptual items must still need reasoning (compare two cases, find the trap), not memory.
 
 ANSWERABILITY CONTRACT (NON-NEGOTIABLE - every question is independently solved by two examiners and
 rejected if they disagree):

@@ -13,7 +13,7 @@ import re
 from datetime import datetime
 from typing import List, Dict
 
-from config.llm import chat, LLM_REASONING
+from config.llm import chat, LLM_REASONING, LLM_GENERATOR, role_model
 from prompts.generation import build_generation_prompt
 
 
@@ -105,7 +105,7 @@ def generate_questions(state: dict) -> dict:
         try:
             data = chat(
                 [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_msg}],
-                model=LLM_REASONING, temperature=0.7, json_mode=True,
+                model=role_model("generator"), temperature=0.7, json_mode=True,
             )
             raw = None
         except ValueError as exc:                     # model ignored JSON mode: fall back to plain text parse

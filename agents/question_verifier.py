@@ -16,9 +16,9 @@ import re
 from config.llm import ContextPool as ThreadPoolExecutor
 from typing import Dict, List
 
-from config.llm import chat, LLM_REASONING
+from config.llm import chat, LLM_REASONING, LLM_AUDITOR, role_model
 from agents.blueprint import solve_with_consensus
-from prompts.qa import RUBRIC_SYSTEM, LEVEL_SPEC
+from prompts.qa import RUBRIC_SYSTEM, LEVEL_SPEC, CONSISTENCY_SYSTEM
 
 _OK_LEVELS = {
     "JEE Mains":    {"mains"},
@@ -40,10 +40,23 @@ def _rubric(question: str, goal: str, subject: str, weakness_labels: List[str]) 
         user += "\nSTUDENT WEAKNESS LIST:\n" + "\n".join(f"- {w}" for w in weakness_labels)
     try:
         d = chat([{"role": "system", "content": RUBRIC_SYSTEM}, {"role": "user", "content": user}],
-                 model=LLM_REASONING, temperature=0.0, json_mode=True)
+                 model=role_model("auditor"), temperature=0.0, json_mode=True)
         return d if isinstance(d, dict) else {}
     except Exception as exc:
         print(f"[verifier] rubric failed: {exc}", flush=True)
+        return {}
+
+
+def consistency_audit(question: str, goal: str, subject: str) -> dict:
+    """Independent check that the stated data do not contradict each other (the failure the solvers miss:
+    they happily 'solve' an impossible question by ignoring the conflicting condition)."""
+    user = f"Target exam: {goal}\nSubject: {subject}\n\nQUESTION:\n{question}\n"
+    try:
+        d = chat([{"role": "system", "content": CONSISTENCY_SYSTEM}, {"role": "user", "content": user}],
+                 model=role_model("auditor"), temperature=0.0, json_mode=True)
+        return d if isinstance(d, dict) else {}
+    except Exception as exc:
+        print(f"[verifier] consistency audit failed: {exc}", flush=True)
         return {}
 
 
@@ -55,19 +68,32 @@ def _outline_steps(outline: str) -> List[str]:
 def verify_question(question: str, goal: str, subject: str, weakness_labels: List[str] | None = None) -> dict:
     """→ {verified, reasons, reference, workflow, quality, exercises_weaknesses}"""
     labels = list(weakness_labels or [])
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         f_ref = ex.submit(solve_with_consensus, question, subject, goal)
         f_rub = ex.submit(_rubric, question, goal, subject, labels)
-        ref, rub = f_ref.result(), f_rub.result()
+        f_aud = ex.submit(consistency_audit, question, goal, subject)
+        ref, rub, aud = f_ref.result(), f_rub.result(), f_aud.result()
 
     reasons: List[str] = []
+    answers_txt = " ".join(map(str, (ref.get("parts_plain") or ref.get("parts") or {}).values())).lower()
     if not ref.get("parts"):
         reasons.append("could not be solved by the verification solvers")
+    elif re.search(r"\b(incomplete|cannot be determined|indeterminate|insufficient|not enough information|truncated)\b", answers_txt):
+        reasons.append("the solvers could not reach a definite answer: " + answers_txt[:120])
     else:
         if ref.get("confidence") == "low":
             reasons.append("independent solvers disagreed on the answer (" + str(ref.get("agreement")) + ")")
         if ref.get("well_posed") is False:
             reasons.append("solver flagged the problem as not well-posed: " + str(ref.get("issues", ""))[:160])
+    if not aud:
+        reasons.append("consistency audit unavailable")
+    else:
+        if aud.get("contradiction"):
+            bad = [c for c in (aud.get("checks") or []) if isinstance(c, dict) and c.get("consistent") is False]
+            what = "; ".join(f"{c.get('claim', '')} vs {c.get('derived', '')}" for c in bad[:2]) or aud.get("explanation", "")
+            reasons.append("contradictory data: " + str(what)[:220])
+        if aud.get("needs_numerical_methods"):
+            reasons.append("a requested answer needs numerical methods, not exam methods: " + str(aud.get("explanation", ""))[:160])
     if rub:
         if rub.get("unique_answer") is False:
             reasons.append("answer not uniquely determined")
@@ -99,6 +125,7 @@ def verify_question(question: str, goal: str, subject: str, weakness_labels: Lis
         "reference": ref,
         "workflow": workflow,
         "quality": rub,
+        "audit": aud,
         "exercises_weaknesses": [str(x) for x in ((rub or {}).get("exercises_weaknesses") or [])],
     }
 

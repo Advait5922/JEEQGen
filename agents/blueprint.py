@@ -16,7 +16,7 @@ import os
 from config.llm import ContextPool as ThreadPoolExecutor
 from typing import Dict, List, Optional
 
-from config.llm import chat, LLM_REASONING
+from config.llm import chat, LLM_REASONING, role_model
 from agents.equivalence import answers_equivalent
 from prompts.blueprint import (
     build_workflow_system_prompt,
@@ -77,6 +77,26 @@ def _solve_once(question: str, subject: str, goal: str, system: str,
     return d
 
 
+_SAME_SYSTEM = (
+    "Two examiners solved the same exam question independently. Decide whether their FINAL answers agree, "
+    "part by part, allowing for equivalent forms (simplified vs unsimplified, exact vs correctly rounded decimal, "
+    "different but equal expressions, same option letters). Ignore wording and working; judge only the results. "
+    'Return ONLY JSON: {"same": true, "differences": "empty, or which part differs and how"}'
+)
+
+
+def _semantic_same(x: str, y: str) -> Optional[bool]:
+    """Fallback when the deterministic checker can't parse (multi-part, descriptive or option answers)."""
+    try:
+        d = chat([{"role": "system", "content": _SAME_SYSTEM},
+                  {"role": "user", "content": f"ANSWER 1:\n{x}\n\nANSWER 2:\n{y}"}],
+                 model=role_model("auditor"), temperature=0.0, json_mode=True, stage="Answer key agreement")
+        v = d.get("same") if isinstance(d, dict) else None
+        return v if isinstance(v, bool) else None
+    except Exception:
+        return None
+
+
 def _cmp_parts(a: dict, b: dict) -> Dict[str, Optional[bool]]:
     """Per-part equivalence of two solves (prefers machine-parsable forms)."""
     out: Dict[str, Optional[bool]] = {}
@@ -88,6 +108,10 @@ def _cmp_parts(a: dict, b: dict) -> Dict[str, Optional[bool]]:
                                b["parts_plain"].get(k) or b["parts"][k])
         if r is None:                       # try the human/LaTeX forms as a second chance
             r = answers_equivalent(a["parts"][k], b["parts"][k])
+        xa, xb = str(a["parts"][k]), str(b["parts"][k])
+        compound = any(len(t) > 40 or "\n" in t or ";" in t or "(b)" in t for t in (xa, xb))
+        if r is None or (r is False and compound):   # descriptive / multi-part / option answers: semantic check
+            r = _semantic_same(xa, xb)
         out[k] = r
     return out
 

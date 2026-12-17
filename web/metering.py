@@ -15,6 +15,7 @@ the real org-wide bill comes from OpenAI's Costs API when an OPENAI_ADMIN_KEY is
 """
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -22,7 +23,7 @@ import urllib.request
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
-from config.llm import BudgetExceeded, LIMIT_GUARDS, USAGE_CTX, USAGE_HOOKS, budget_status
+from config.llm import BudgetExceeded, LIMIT_GUARDS, MODEL_ROUTER, USAGE_CTX, USAGE_HOOKS, budget_status, role_model
 from db.operations import DATA_DIR
 
 USAGE_DB = os.path.join(DATA_DIR, "usage.db")
@@ -45,6 +46,8 @@ DEFAULT_SETTINGS = {
     "balance_set_at": None,         # ... and when (ISO). Remaining = balance - spend since then
     "usd_inr": 95.0,
     "prices": DEFAULT_PRICES,
+    "generator_model": "",          # "" = server default (LLM_GENERATOR); e.g. gpt-5.5 for better JEE Advanced sets
+    "auditor_model": "",            # "" = server default (LLM_AUDITOR)
 }
 
 OPERATIONS = {   # request path prefix -> operation name shown in Maruti
@@ -101,6 +104,8 @@ def get_settings() -> dict:
                 pass
     for m, p in DEFAULT_PRICES.items():           # new default models appear without wiping edits
         s["prices"].setdefault(m, p)
+    MODEL_ROUTER["generator"] = s.get("generator_model") or ""
+    MODEL_ROUTER["auditor"] = s.get("auditor_model") or ""
     with _lock:
         _state["settings"] = s
     return json.loads(json.dumps(s))
@@ -120,6 +125,8 @@ def update_settings(patch: dict) -> dict:
             v = {str(m)[:60]: [max(0.0, float(x)) for x in list(p)[:3]] for m, p in dict(v).items() if len(list(p)) >= 3}
         elif k == "balance_set_at":
             v = str(v)[:40] if v else None
+        elif k in {"generator_model", "auditor_model"}:
+            v = re.sub(r"[^A-Za-z0-9._:/-]", "", str(v or ""))[:60]
         clean[k] = v
     if "balance_usd" in clean and "balance_set_at" not in clean:
         clean["balance_set_at"] = datetime.now(timezone.utc).isoformat()
@@ -356,6 +363,7 @@ def summary(range_days: int = 30) -> dict:
         "top_user_today": max(_state["user_day"].items(), key=lambda kv: kv[1], default=("", 0.0)),
     }
     out["settings"] = s
+    out["models"] = {r: role_model(r) for r in ("generator", "auditor", "reasoning", "vision", "fast")}
     out["org_costs"] = openai_org_costs(range_days)
     out["persistent_storage"] = DATA_DIR.startswith("/data") or os.environ.get("JEEQGEN_PERSISTENT", "") == "1"
     return out

@@ -131,6 +131,7 @@ nav.tabs .pill{position:absolute;top:5px;bottom:5px;border-radius:12px;backgroun
 .btn.danger{background:linear-gradient(135deg,#dc3c3d,#a32020)}
 .btn .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
 @keyframes rip{to{transform:scale(4);opacity:0}}
+.sel{background:rgba(0,0,0,.25);border:1px solid var(--line2);border-radius:12px;color:var(--ink);padding:10px;font:inherit;min-width:170px}
 .sw{position:relative;width:56px;height:32px;flex:none}
 .sw input{opacity:0;width:0;height:0}
 .sw i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.12);transition:background .3s;cursor:pointer}
@@ -313,6 +314,13 @@ details.tbl td:first-child,details.tbl th:first-child{text-align:left}
         <div style="display:flex;gap:8px;justify-content:space-between;margin-top:10px">
           <button class="btn ghost" id="addModel">+ Model</button><button class="btn" id="savePrices">Save prices</button></div>
         <p class="note">Defaults are OpenAI's standard-tier list prices (Dec 2026). Costs are recorded at the price in force when each call happens.</p>
+      </div>
+      <div class="card" style="--i:2"><h3>AI models</h3>
+        <div class="row"><div><label>Question writer</label><span class="hint">Writes every practice set. Stronger = harder, more original JEE Advanced problems, but costs more per set.</span></div>
+          <select class="sel" id="genModel"><option value="">Server default</option><option value="gpt-5.4-mini">gpt-5.4-mini · cheapest</option><option value="gpt-5.4">gpt-5.4 · balanced</option><option value="gpt-5.5">gpt-5.5 · best quality</option></select></div>
+        <div class="row"><div><label>Question auditor</label><span class="hint">Rejects contradictory / impossible / mis-levelled questions before students see them.</span></div>
+          <select class="sel" id="audModel"><option value="">Server default</option><option value="gpt-5.4-mini">gpt-5.4-mini</option><option value="gpt-5.4">gpt-5.4</option><option value="gpt-5.5">gpt-5.5</option></select></div>
+        <div class="note num" id="modelsNow"></div>
       </div>
       <div class="card" style="--i:1"><h3>Currency, data & device</h3>
         <div class="row"><div><label>1 USD in ₹</label></div><div class="in"><span>₹</span><input id="fx" type="number" step="0.01" min="1" inputmode="decimal"></div></div>
@@ -536,6 +544,8 @@ function render() {
   $('#hUser').textContent = L.top_user_today && L.top_user_today[0] ? `highest today: ${L.top_user_today[0]} ${usd(L.top_user_today[1])}` : 'no student has spent anything today';
   $('#hCalls').textContent = `${L.calls.used} of ${L.calls.cap || '∞'} calls used today`;
   set('#fx', S.fx);
+  set('#genModel', d.settings.generator_model || ''); set('#audModel', d.settings.auditor_model || '');
+  if (d.models) $('#modelsNow').textContent = `In use now → writer ${d.models.generator} · auditor ${d.models.auditor} · grader ${d.models.reasoning} · handwriting ${d.models.vision}`;
   if (!$('#prices').dataset.ok || document.activeElement?.closest('#prices') == null) {
     $('#prices').innerHTML = Object.entries(d.settings.prices).map(([m, p]) => `<tr><td><input value="${esc(m)}" data-k="m"></td>${p.map((x, i) => `<td><input type="number" step="0.001" min="0" value="${x}" data-k="${i}" inputmode="decimal"></td>`).join('')}</tr>`).join('');
     $('#prices').dataset.ok = 1; }
@@ -573,6 +583,8 @@ async function save(patch, msg) { try { await api('/maruti/api/settings', {metho
 $('#paused').onchange = e => save({paused: e.target.checked}, e.target.checked ? '⏸ AI paused for everyone' : '▶️ AI resumed');
 $('#saveLimits').onclick = () => save({daily_usd_cap: $('#capDay').value || 0, monthly_usd_cap: $('#capMonth').value || 0, user_daily_usd_cap: $('#capUser').value || 0, alert_pct: $('#alertPct').value || 80}, '✓ Limits saved');
 $('#balSave').onclick = () => { const v = $('#balIn').value; if (v === '') return toast('Type the balance first'); save({balance_usd: v}, '✓ Balance set – tracking from now'); $('#balIn').value = ''; };
+$('#genModel').onchange = e => save({generator_model: e.target.value}, '✓ Question writer: ' + (e.target.value || 'default'));
+$('#audModel').onchange = e => save({auditor_model: e.target.value}, '✓ Auditor: ' + (e.target.value || 'default'));
 $('#fx').onchange = e => save({usd_inr: e.target.value}, '✓ Rate saved');
 $('#savePrices').onclick = () => { const p = {}; $$('#prices tr').forEach(tr => { const m = tr.querySelector('[data-k=m]').value.trim(); if (m) p[m] = [0, 1, 2].map(i => +tr.querySelector(`[data-k="${i}"]`).value || 0); });
   $('#prices').dataset.ok = ''; save({prices: p}, '✓ Prices saved'); };

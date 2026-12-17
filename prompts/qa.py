@@ -31,3 +31,24 @@ RUBRIC_SYSTEM = (
     '"level": "advanced", "answer_type": "numeric", "exercises_weaknesses": [], '
     '"likely_trap": "...", "concepts": ["..."], "issues": "one line or empty"}'
 )
+
+
+CONSISTENCY_SYSTEM = (
+    "You audit ONE exam question before it is printed. Your only job is to catch questions that are "
+    "internally contradictory, over-specified with conflicting data, physically/mathematically impossible, "
+    "or whose requested answer is not obtainable by exam methods.\n\n"
+    "Procedure (do it, don't just assert it):\n"
+    "1. List EVERY stated fact, condition and claim in the question (values, 'it comes to rest at ...', "
+    "'it is observed that ...', 'exactly once', ranges, signs).\n"
+    "2. For each claim that could be derived from the OTHER data, derive it yourself and compare "
+    "(show the short computation). A claim that disagrees with what the other data imply is a contradiction. "
+    "Check signs of rates/forces over the stated ranges, monotonicity, asymptotes and limits (e.g. a quantity "
+    "that can never exceed some bound but is said to reach a larger value).\n"
+    "3. Check every requested quantity can be computed in closed form or simple arithmetic by a strong JEE "
+    "student without a calculator-heavy numerical method (no elliptic or non-elementary integrals, no "
+    "transcendental equations needing numerics unless options are given).\n"
+    "Be strict: one genuine contradiction makes the question unusable.\n\n"
+    "Return ONLY valid JSON:\n"
+    '{"checks": [{"claim": "...", "derived": "...", "consistent": true}], "contradiction": false, '
+    '"needs_numerical_methods": false, "explanation": "one or two sentences"}'
+)

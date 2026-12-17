@@ -12,7 +12,7 @@ import json
 import re
 from typing import List
 
-from config.llm import chat, LLM_REASONING
+from config.llm import chat, LLM_REASONING, LLM_GENERATOR, role_model
 from prompts.scoring import build_scorer_system_prompt, build_regeneration_system_prompt
 
 
@@ -95,7 +95,7 @@ def regenerate_question(
         new_q = chat(
             [{"role": "system", "content": system_prompt},
              {"role": "user",   "content": user_msg}],
-            model=LLM_REASONING, temperature=0.7,
+            model=role_model("generator"), temperature=0.7,
         )
         # Strip any accidental numbering / fences the model added
         new_q = re.sub(r'^\s*(?:Q\d*[\.\):]|Question\s*\d*[\.\):]|\d+[\.\):])\s*', '', new_q, flags=re.IGNORECASE)

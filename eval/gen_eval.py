@@ -14,9 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
-SLOTS = [("JEE Advanced", "Physics", ["rotational mechanics"]), ("JEE Advanced", "Mathematics", ["definite integration"]),
+SLOTS_ALL = [("JEE Advanced", "Physics", ["rotational mechanics"]), ("JEE Advanced", "Mathematics", ["definite integration"]),
          ("JEE Advanced", "Chemistry", ["chemical equilibrium"]), ("JEE Mains", "Physics", ["current electricity"]),
          ("JEE Mains", "Mathematics", ["complex numbers"]), ("JEE Mains", "Chemistry", ["mole concept"])]
+
+
+SLOTS = [s for s in SLOTS_ALL if os.environ.get("GEN_EVAL_SLOTS", "all") == "all" or s[0] + "/" + s[1] in os.environ["GEN_EVAL_SLOTS"].split(",")]
 
 
 def main():
@@ -26,10 +29,12 @@ def main():
     import agents.question_generator as qg, agents.validator as va
     from web.server import graph, _parse_block, _is_error_text
     from agents.question_verifier import verify_question
+    from web import metering
+    metering.update_settings({"daily_usd_cap": 0, "monthly_usd_cap": 0, "user_daily_usd_cap": 0})   # evals are not students
     os.makedirs(a.out, exist_ok=True)
     report, rows = {}, []
     for gen in a.gen.split(","):
-        qg.LLM_REASONING = gen; va.LLM_REASONING = gen
+        metering.update_settings({"generator_model": gen}); metering.get_settings()
         stats = defaultdict(int); reasons = defaultdict(int); t0 = time.time()
 
         def one_slot(slot):
