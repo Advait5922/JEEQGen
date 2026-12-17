@@ -124,6 +124,13 @@ async def api_summary(request: Request, days: int = 30):
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/maruti/api/actions")
+async def api_actions(request: Request, days: int = 7, limit: int = 80):
+    _need_owner(request)
+    return JSONResponse({"actions": await asyncio.to_thread(metering.recent_actions, max(1, min(days, 365)), max(1, min(limit, 300)))},
+                        headers={"Cache-Control": "no-store"})
+
+
 @router.get("/maruti/api/engagement")
 async def api_engagement(request: Request, days: int = 30):
     _need_owner(request)

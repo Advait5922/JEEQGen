@@ -46,8 +46,10 @@ DEFAULT_SETTINGS = {
     "monthly_usd_cap": 15.00,       # whole app, per calendar month (UTC)
     "user_daily_usd_cap": 1.00,     # one student, per UTC day (a JEE Advanced set costs ~$0.30 with gpt-5.4)
     "alert_pct": 80,                # Maruti turns amber above this share of a cap
-    "balance_usd": None,            # credit balance you saw on platform.openai.com ...
+    "balance_usd": None,            # prepaid balance you saw on the provider's dashboard ...
     "balance_set_at": None,         # ... and when (ISO). Remaining = balance - spend since then
+    "balance_provider": "",         # which provider that balance belongs to (so only its spend is subtracted)
+    "balance_label": "",            # display name, e.g. "DeepInfra"
     "usd_inr": 95.0,
     "prices": DEFAULT_PRICES,
     "generator_model": "",          # "" = server default (LLM_GENERATOR); e.g. gpt-5.5 for better JEE Advanced sets
@@ -127,13 +129,20 @@ def update_settings(patch: dict) -> dict:
             v = None if v in (None, "") else max(0.0, float(v))
         elif k == "prices":
             v = {str(m)[:60]: [max(0.0, float(x)) for x in list(p)[:3]] for m, p in dict(v).items() if len(list(p)) >= 3}
-        elif k == "balance_set_at":
-            v = str(v)[:40] if v else None
+        elif k in {"balance_set_at", "balance_provider", "balance_label"}:
+            v = str(v)[:40] if v else ""
         elif k in {"generator_model", "auditor_model"}:
             v = re.sub(r"[^A-Za-z0-9._:/-]", "", str(v or ""))[:60]
         clean[k] = v
     if "balance_usd" in clean and "balance_set_at" not in clean:
         clean["balance_set_at"] = datetime.now(timezone.utc).isoformat()
+        if "balance_provider" not in clean:            # tie the balance to whatever provider is live now
+            from config.llm import LLM_PROVIDER
+            clean["balance_provider"] = LLM_PROVIDER
+        if "balance_label" not in clean:
+            from config.llm import LLM_PROVIDER
+            clean["balance_label"] = {"custom": "DeepInfra", "lmstudio": "local", "openai": "OpenAI",
+                                      "groq": "Groq", "gemini": "Gemini"}.get(LLM_PROVIDER, LLM_PROVIDER)
     with _conn() as c:
         for k, v in clean.items():
             c.execute("INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, json.dumps(v)))
@@ -355,18 +364,26 @@ def summary(range_days: int = 30) -> dict:
             "errors": [dict(r) for r in c.execute("""SELECT error, COUNT(*) n, MAX(ts) last FROM usage_events
                 WHERE ok=0 AND ts>=? GROUP BY error ORDER BY n DESC LIMIT 5""", (since,))],
         }
-        spent_since_balance = None
+        spent_since_balance = daily_burn = None
+        bprov = s.get("balance_provider") or ""
+        pfilter = (" AND provider=?", (bprov,)) if bprov else ("", ())
         if s.get("balance_usd") is not None and s.get("balance_set_at"):
             try:
                 t0 = datetime.fromisoformat(s["balance_set_at"]).timestamp()
-                spent_since_balance = c.execute("SELECT COALESCE(SUM(cost_usd),0) FROM usage_events WHERE ts>=?", (t0,)).fetchone()[0]
+                spent_since_balance = c.execute(f"SELECT COALESCE(SUM(cost_usd),0) FROM usage_events WHERE ts>=?{pfilter[0]}",
+                                                (t0, *pfilter[1])).fetchone()[0]
+                d7 = c.execute(f"SELECT COALESCE(SUM(cost_usd),0) FROM usage_events WHERE ts>=?{pfilter[0]}",
+                               (now - 7 * 86400, *pfilter[1])).fetchone()[0]
+                daily_burn = d7 / 7 if d7 else 0.0
             except ValueError:
                 pass
     with _lock:
         out["credit"] = dict(_state["credit"])
+    remaining = None if spent_since_balance is None else s["balance_usd"] - spent_since_balance
     out["balance"] = {
         "set_usd": s.get("balance_usd"), "set_at": s.get("balance_set_at"), "spent_since": spent_since_balance,
-        "remaining_usd": None if spent_since_balance is None else s["balance_usd"] - spent_since_balance,
+        "remaining_usd": remaining, "provider": s.get("balance_provider") or "", "label": s.get("balance_label") or "",
+        "daily_burn": daily_burn, "days_left": (remaining / daily_burn) if (remaining and daily_burn) else None,
     }
     out["limits"] = {
         "paused": s["paused"], "daily_usd_cap": s["daily_usd_cap"], "monthly_usd_cap": s["monthly_usd_cap"],
@@ -378,6 +395,24 @@ def summary(range_days: int = 30) -> dict:
     out["models"] = {r: role_model(r) for r in ("generator", "auditor", "reasoning", "vision", "fast")}
     out["org_costs"] = openai_org_costs(range_days)
     out["persistent_storage"] = DATA_DIR.startswith("/data") or os.environ.get("JEEQGEN_PERSISTENT", "") == "1"
+    return out
+
+
+def recent_actions(days: int = 7, limit: int = 60) -> list:
+    """One row per student action (a generate / grade / solve request): what it cost, in detail but scannable."""
+    since = time.time() - max(1, min(days, 365)) * 86400
+    with _conn() as c:
+        rows = c.execute("""SELECT req, MIN(ts) ts, MAX(op) op, MAX(user) user,
+            COUNT(*) calls, COALESCE(SUM(prompt_tokens),0) pt, COALESCE(SUM(completion_tokens),0) ct,
+            COALESCE(SUM(cost_usd),0) usd, COALESCE(SUM(1-ok),0) errors, GROUP_CONCAT(DISTINCT model) models,
+            (MAX(ts)-MIN(ts)) secs FROM usage_events
+            WHERE ts>=? AND req IS NOT NULL AND req<>'' AND op<>'Credit probe'
+            GROUP BY req ORDER BY ts DESC LIMIT ?""", (since, limit)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["models"] = sorted(set((d.pop("models") or "").split(",")))
+        out.append(d)
     return out
 
 
