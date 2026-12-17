@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Solution — JEEQGen</title>
+    <link rel="stylesheet" href="/static/style.css?v=7">
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [['\\(', '\\)']],
+          displayMath: [['$$', '$$']],
+          processEscapes: true,
+          processEnvironments: true
+        },
+        options: {
+          skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+        },
+        startup: {
+          pageReady: () => {
+            return MathJax.startup.defaultPageReady().then(() => {
+              console.log('MathJax initial typesetting complete');
+            });
+          }
+        }
+      };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  </head>
+  <body>
+    <!-- animated background particles -->
+    <div class="bg-particles">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="container fade-in">
+      <header class="app-header">
+        <div class="header-row">
+          <h1><span class="logo-icon">🧠</span> JEEQGen <span class="badge">Solution</span>{% if verified %} <span class="vbadge ok" title="Anchored to an answer two independent solvers agreed on">✓ matches verified answer</span>{% endif %}</h1>
+          <div class="user-badge">👤 {{ username | display }}</div>
+        </div>
+      </header>
+
+      <!-- Question Card -->
+      <section class="solution-question slide-up">
+        <h2>Question</h2>
+        <div class="question">{{ question | replace('\n', '<br>') | safe }}</div>
+      </section>
+
+      <!-- Solution Card -->
+      <section class="solution-body slide-up" style="animation-delay:.15s">
+        <h2>Step-by-Step Solution</h2>
+        <div class="solution-content">{{ solution | safe }}</div>
+      </section>
+
+      <div class="action-bar slide-up" style="animation-delay:.25s">
+        <button class="button secondary" onclick="history.back()">← Back to Questions</button>
+      </div>
+    </div>
+
+    <script>
+      window.addEventListener('load', function() {
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+        }
+      });
+    </script>
+  </body>
+</html>

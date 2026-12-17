@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Solution Analysis — JEEQGen</title>
+    <link rel="stylesheet" href="/static/style.css?v=7">
+    <script>
+      window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']], processEscapes: true, processEnvironments: true },
+        options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] } };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  </head>
+  <body>
+    <div class="bg-particles"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="container fade-in">
+      <header class="app-header">
+        <div class="header-row">
+          <h1><span class="logo-icon">🧠</span> JEEQGen <span class="badge">Analysis</span></h1>
+          <a class="user-badge" href="/character-profile">👤 {{ username | display }}</a>
+        </div>
+      </header>
+
+      {% set v = analysis.verdict %}
+      <section class="slide-up">
+        <div class="verdict-banner verdict-{{ v }}">
+          <span class="verdict-label">{{ {'correct':'✅ Correct','partially_correct':'🟡 Partially correct','incorrect':'❌ Not quite','unreadable':'👓 Couldn\'t read it','uncertain':'🤔 Can\'t be sure'}.get(v, v) }}</span>{% if analysis.slip_only %} <span class="pill" style="margin-left:8px">Right method · one slip cost the marks</span>{% endif %}
+          <span class="verdict-summary">{{ analysis.summary }}</span>
+        </div>
+        <p class="fine" style="margin-top:.5rem">
+          {% if analysis.reference_confidence %}<span class="conf-pill {{ analysis.reference_confidence }}" title="How sure we are that our reference answer is right">reference answer: {{ analysis.reference_confidence }} confidence</span>{% endif %}
+          {% if analysis.legibility is defined and analysis.legibility %}<span class="conf-pill">handwriting read: {{ (analysis.legibility*100)|round|int }}%</span>{% endif %}
+          {% if analysis.unverified_dropped %}<span class="conf-pill" title="Claimed mistakes that couldn't be quoted from your page or failed the independent re-check were discarded">{{ analysis.unverified_dropped }} unconfirmed claim{{ '' if analysis.unverified_dropped==1 else 's' }} discarded</span>{% endif %}
+          {% if analysis.student_corrected %}<span class="conf-pill">graded on your corrected transcription</span>{% endif %}
+        </p>
+      </section>
+
+      <section class="solution-question slide-up" style="animation-delay:.08s">
+        <h2>Question</h2>
+        <div class="question">{{ entry.question_text | replace('\n', '<br>') | safe }}</div>
+        <div class="meta-row">
+          <span class="meta-tag goal-tag">{{ entry.goal }}</span>
+          <span class="meta-tag subject-tag">{{ entry.subject }}</span>
+          <span class="meta-tag date-tag">{{ entry.created_at[:10] }}</span>
+        </div>
+      </section>
+
+      {% if analysis.comparison %}
+      <section class="solution-body slide-up" style="animation-delay:.1s">
+        <h2>Your answer vs. the verified answer</h2>
+        <table class="cmp-table">
+          <tr><th>Part</th><th>You wrote</th><th>Verified answer</th><th></th></tr>
+          {% for k, c in analysis.comparison.items() %}
+            <tr><td>{{ 'Final' if k == 'overall' else k }}</td>
+              <td>{{ (analysis.student_answers or {}).get(k, '—') }}</td>
+              <td>{{ (analysis.reference_answers or {}).get(k, '—') }}</td>
+              <td class="{{ 'ok-text' if c.result == 'match' else 'bad-text' }}">{{ '✓ match' if c.result == 'match' else '✗ differs' }}</td></tr>
+          {% endfor %}
+        </table>
+      </section>
+      {% endif %}
+
+      {% if image_urls %}
+      <section class="solution-body slide-up" style="animation-delay:.12s">
+        <h2>📷 Your pages <span class="image-count-pill">{{ image_urls|length }}</span></h2>
+        <div class="solution-image-grid">
+          {% for url in image_urls %}
+            <a href="{{ url }}" target="_blank" rel="noopener" class="solution-image-link"><img src="{{ url }}" alt="page {{ loop.index }}" loading="lazy"><span class="solution-image-caption">Page {{ loop.index }}</span></a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if analysis.transcription %}
+      <section class="solution-body slide-up" style="animation-delay:.14s">
+        <h2>📝 What we read from your page</h2>
+        <p class="hint-text">Lines we flagged are highlighted. Misread something? Edit the text and re-grade — it takes a few seconds and doesn't need the photo again.</p>
+        {% set bad_steps = analysis.wrong_steps | map(attribute='step') | list %}
+        <div class="transcript" id="tr-view">
+          {% for s in analysis.transcription %}<div class="ln {{ 'bad' if s.id in bad_steps }}"><span class="sid">{{ s.id }}</span><span>{{ s.text }}</span></div>{% endfor %}
+        </div>
+        <details style="margin-top:.7rem"><summary class="btn-ghost" style="display:inline-block">✏️ Fix what we read &amp; re-grade</summary>
+          <div class="transcript" style="margin-top:.6rem"><textarea id="tr-edit" spellcheck="false">{{ transcript_text }}</textarea></div>
+          <div class="upload-actions" style="margin-top:.6rem"><button class="btn-analyze" id="regrade-btn">Re-grade this text</button> <span class="fine" id="regrade-msg"></span></div>
+        </details>
+      </section>
+      {% endif %}
+
+      <section class="solution-body slide-up" style="animation-delay:.18s">
+        <h2>Where things went wrong</h2>
+        {% if analysis.wrong_steps %}
+          <ol class="wrong-steps">
+            {% for ws in analysis.wrong_steps %}
+              <li class="wrong-step">
+                <div class="step-head">
+                  <span class="step-name">{{ ws.step }}</span>
+                  <span class="error-type-tag err-{{ ws.error_type }}">{{ ws.error_type }}</span>
+                  {% if ws.severity == 'minor' %}<span class="vtag no">minor</span>{% endif %}
+                  {% if ws.verified %}<span class="vtag yes" title="An independent examiner re-derived this and agrees it is wrong">✓ double-checked</span>{% endif %}
+                </div>
+                {% if ws.student_quote %}<div class="evidence">{{ ws.student_quote }}</div>{% endif %}
+                {% if ws.why_wrong %}<div class="step-row"><strong>Why:</strong> {{ ws.why_wrong }}</div>{% endif %}
+                {% if ws.what_should_have_been %}<div class="step-row"><strong>Should be:</strong> {{ ws.what_should_have_been }}</div>{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        {% elif v == 'correct' %}
+          <p class="empty">Nothing to fix — clean work. 🎉</p>
+        {% elif v in ['uncertain','unreadable'] %}
+          <p class="empty">We're not marking anything as a mistake for this attempt.</p>
+        {% else %}
+          <p class="empty">Your final answer differs, but we couldn't pin it on one written line with confidence. Re-check your working line by line, or open the full solution below.</p>
+        {% endif %}
+      </section>
+
+      {% if analysis.missing_steps %}
+      <section class="solution-body slide-up" style="animation-delay:.22s">
+        <h2>⚠️ Gaps in the argument</h2>
+        <ul class="missing-steps-list">{% for ms in analysis.missing_steps %}<li class="missing-step"><span class="missing-step-icon">→</span> {{ ms }}</li>{% endfor %}</ul>
+      </section>
+      {% endif %}
+
+      <section class="solution-body slide-up" style="animation-delay:.26s">
+        <h2>Your learning profile</h2>
+        {% if analysis.addressed_weaknesses %}
+          <p>🌱 <strong>Progress:</strong> this attempt showed you applying
+          {% for a in analysis.addressed_weaknesses %}<em>{{ a }}</em>{{ ', ' if not loop.last }}{% endfor %} correctly.</p>
+        {% endif %}
+        {% if analysis.weaknesses %}
+          <p>New / recurring weak spots recorded from <em>confirmed</em> mistakes only:</p>
+          <ul class="weakness-list">{% for w in analysis.weaknesses %}<li>🎯 {{ w }}</li>{% endfor %}</ul>
+          <p class="hint-text">Your next set on these topics will force you to use {{ 'this skill' if analysis.weaknesses|length == 1 else 'these skills' }} again.</p>
+        {% elif v in ['uncertain','unreadable'] %}
+          <p class="empty">Nothing was added to your profile for this attempt.</p>
+        {% else %}
+          <p class="empty">No new weak spots recorded.</p>
+        {% endif %}
+      </section>
+
+      {% if analysis.correct_approach %}
+      <section class="solution-body slide-up" style="animation-delay:.3s">
+        <h2>Suggested approach</h2>
+        <div class="solution-content">{{ analysis.correct_approach }}</div>
+      </section>
+      {% endif %}
+
+      <section class="solution-body slide-up" style="animation-delay:.34s">
+        <h2>Learn how to solve it</h2>
+        <p class="hint-text">A full walkthrough that starts from <em>your</em> approach and is anchored to the verified answer.</p>
+        <button id="solve-btn" class="button primary solve-btn" onclick="toggleDetailedSolution()">🔍 Solve: view complete solution</button>
+      </section>
+
+      <div class="action-bar slide-up" style="animation-delay:.38s">
+        <a href="/last-questions" class="button secondary">← Back to questions</a>
+        <a href="/home" class="button primary" style="margin-left:.5rem">⚡ Generate more</a>
+        <a href="/character-profile" class="button secondary" style="margin-left:.5rem">🧬 My profile</a>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+      const rb = document.getElementById('regrade-btn');
+      if (rb) rb.addEventListener('click', async () => {
+        const msg = document.getElementById('regrade-msg'); rb.disabled = true; msg.textContent = 'Re-grading…';
+        const fd = new FormData(); fd.append('transcript', document.getElementById('tr-edit').value);
+        try {
+          const r = await fetch('/regrade/{{ entry.id }}', { method: 'POST', body: fd }); const d = await r.json();
+          if (!r.ok || d.error) throw new Error(d.error || 'failed');
+          location.reload();
+        } catch (e) { msg.textContent = '⚠ ' + e.message; rb.disabled = false; }
+      });
+    </script>
+    <script>
+      const RAW_QUESTION = {{ entry.question_text | tojson | safe }};
+      const RAW_GOAL = {{ entry.goal | tojson | safe }};
+      const RAW_SUBJECT = {{ entry.subject | tojson | safe }};
+      const cachedDetailedSolution = {{ entry.detailed_solution_html | default('') | tojson | safe }};
+    </script>
+
+    <!-- Detailed solution modal (rendered outside .container so its z-index
+         escapes the stacking contexts created by sibling .slide-up sections) -->
+    <div id="solution-modal" class="solution-modal hidden">
+      <div class="solution-modal-content">
+        <div class="solution-modal-header">
+          <h3>Complete Solution</h3>
+          <button class="modal-close-btn" onclick="closeDetailedSolution()">✕</button>
+        </div>
+        <div class="solution-modal-body">
+          <div id="solution-loading" class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Generating detailed solution...</p>
+            <p id="solution-elapsed" style="font-size:.85rem;opacity:.7;margin-top:4px;">
+              The model usually needs 30&ndash;90 s. Elapsed: <span id="elapsed-seconds">0</span> s
+            </p>
+          </div>
+          <div id="solution-content" class="solution-content"></div>
+          <div id="solution-error" class="error-message hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.addEventListener('load', function() {
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+        }
+      });
+
+      let solutionLoaded = false;
+
+      function toggleDetailedSolution() {
+        const modal = document.getElementById('solution-modal');
+        modal.classList.toggle('hidden');
+        
+        if (!modal.classList.contains('hidden')) {
+          if (!solutionLoaded && cachedDetailedSolution) {
+            document.getElementById('solution-content').innerHTML = cachedDetailedSolution;
+            document.getElementById('solution-loading').classList.add('hidden');
+            document.getElementById('solution-loading').style.display = 'none';
+            solutionLoaded = true;
+            if (window.MathJax && window.MathJax.typesetPromise) {
+              MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+            }
+          } else if (!solutionLoaded) {
+            loadDetailedSolution();
+          }
+        }
+      }
+
+      function closeDetailedSolution() {
+        const modal = document.getElementById('solution-modal');
+        modal.classList.add('hidden');
+      }
+
+      async function loadDetailedSolution() {
+        const contentDiv = document.getElementById('solution-content');
+        const loadingDiv = document.getElementById('solution-loading');
+        const errorDiv = document.getElementById('solution-error');
+        const elapsedSpan = document.getElementById('elapsed-seconds');
+
+        // Belt-and-suspenders helper: hide the loader even if the .hidden
+        // utility class somehow lost the specificity battle (e.g. stale CSS).
+        const hideLoader = () => {
+          loadingDiv.classList.add('hidden');
+          loadingDiv.style.display = 'none';
+        };
+
+        // Tick a visible elapsed counter so the user can tell the request is
+        // still in flight (vs. silently broken).
+        const startedAt = Date.now();
+        const ticker = setInterval(() => {
+          if (elapsedSpan) {
+            elapsedSpan.textContent = Math.floor((Date.now() - startedAt) / 1000);
+          }
+        }, 500);
+
+        // Hard 5-minute ceiling so the spinner can never spin forever.
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5 * 60 * 1000);
+
+        try {
+          // Get question, subject, and goal from the page
+          const questionText = RAW_QUESTION;
+          const goal = RAW_GOAL, subject = RAW_SUBJECT;
+
+          const formData = new FormData();
+          formData.append('question', questionText);
+          formData.append('subject', subject);
+          formData.append('goal', goal);
+          // Extract weakness id from URL (/analysis/<id>) so the solver can
+          // load the user's prior attempt and run in diagnostic mode.
+          const wmatch = window.location.pathname.match(/\/analysis\/(\d+)/);
+          if (wmatch) {
+            formData.append('weakness_id', wmatch[1]);
+          }
+
+          console.log('[solve] POST /solve-detailed', { subject, goal });
+          const response = await fetch('/solve-detailed', {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
+          console.log('[solve] response status', response.status);
+
+          let data;
+          try {
+            data = await response.json();
+          } catch (e) {
+            const txt = await response.text().catch(() => '');
+            throw new Error('Server returned non-JSON response (HTTP '
+              + response.status + '): ' + txt.slice(0, 200));
+          }
+
+          if (data.ok) {
+            contentDiv.innerHTML = data.solution;
+            hideLoader();
+            solutionLoaded = true;
+
+            // Re-render MathJax
+            if (window.MathJax && window.MathJax.typesetPromise) {
+              MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+            }
+          } else {
+            throw new Error(data.error || 'Failed to load solution');
+          }
+        } catch (error) {
+          hideLoader();
+          errorDiv.classList.remove('hidden');
+          errorDiv.style.display = 'block';
+          const msg = error.name === 'AbortError'
+            ? 'Request timed out after 5 minutes. Please try again.'
+            : error.message;
+          errorDiv.textContent = '⚠️ Error: ' + msg;
+          console.error('[solve] failed', error);
+        } finally {
+          clearTimeout(timeoutId);
+          clearInterval(ticker);
+        }
+      }
+
+      // Close modal when clicking outside of it
+      document.addEventListener('click', function(event) {
+        const modal = document.getElementById('solution-modal');
+        const content = document.querySelector('.solution-modal-content');
+        const btn = document.getElementById('solve-btn');
+        
+        if (modal && content && event.target === modal && !modal.classList.contains('hidden')) {
+          closeDetailedSolution();
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,67 @@
+---
+title: JEEQGen
+emoji: 🧠
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
+# 🧠 JEEQGen
+
+Personalised JEE (Main / Advanced) practice: it **generates verified questions**, **reads a photo of your handwritten working**, tells you **which line is actually wrong and why**, and **keeps a learning profile** that steers your next set.
+
+## What makes the feedback trustworthy
+
+| Problem in a naïve "ask the LLM" grader | What JEEQGen does instead |
+|---|---|
+| One model solves the question once and is trusted blindly | Two independent solvers + an adjudicator; confidence is **high / medium / low**. Low confidence ⇒ verdict `uncertain` – no penalty, nothing written to your profile |
+| Vision model reads *and* judges in one shot (hallucinated "errors") | **Transcribe → judge**: the handwriting is transcribed first (it solves nothing); a separate text-only judge compares it with the reference |
+| Any accusation is believed | Every alleged error must **quote your transcript** and survive an **independent re-derivation**; anything else is dropped |
+| LLM decides "correct" | Verdict is computed **in code** from part-by-part answer comparison, with a **sympy equivalence check** (`2/3` = `0.666…` = `\frac{2}{3}`). A wrong final answer can never be promoted to correct |
+| Questions scored by their own author (self-score 8.5) | Each question is **solved twice and rubric-checked** (unique answer? missing data? right syllabus level? answer type?). Failures are regenerated with the concrete reason; what you see carries a ✓ Verified badge |
+| Profile fragments ("sign error", "Sign mistake", …) | Labels are canonicalised; topics have a mastery score; a weakness is "resolved" only by a **correct** re-attempt or grounded evidence |
+
+## Features
+Guest profiles (no password, resume code), topic chips, 4-level hint ladder, instant typed-answer check, drag-drop / paste / camera upload with page reordering, live progress, editable transcript + re-grade, smart-practice from your weakest topics, mastery bars, two built-in validation surveys.
+
+## Run locally
+```bash
+pip install -r requirements.txt
+cp .env.example .env      # add OPENAI_API_KEY (recommended, see eval/RESULTS.md) - Groq/Gemini also supported
+python run.py             # http://127.0.0.1:5051
+```
+
+## Tests
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests -q          # grading logic, profile logic and full app flow (scripted model, no key needed)
+python -m eval.verify_cases        # re-derives the benchmark's gold answers with sympy
+```
+These prove the *logic* (e.g. a wrong answer is never marked correct, an invented error is dropped). They do **not** measure how accurate a real model is – that is what the benchmark is for:
+
+```bash
+python -m eval.run_eval --dry      # inspect the 24 handwriting-style test images
+python -m eval.run_eval            # needs your API key; prints verdict accuracy, false-error rate, miss rate, localisation
+```
+The benchmark pages are synthetic (rendered handwriting-like text), a proxy. For a real number add 20–30 photos of real student work.
+
+## Deploy free
+**Hugging Face Spaces (Docker, free):** create a Space → SDK *Docker* → push this repo → *Settings → Variables and secrets*: add `OPENAI_API_KEY` (secret), `LLM_PROVIDER=openai`, `JEEQGEN_ADMIN_KEY`, `JEEQGEN_DAILY_CALL_CAP`. Public URL: `https://<user>-<space>.hf.space`.
+**Render (free):** New → Blueprint → this repo (`render.yaml`), then set the secrets in the dashboard.
+
+Notes for a public instance
+* Free tiers have **ephemeral disks**: profiles reset when the container is rebuilt. For persistence attach a disk and set `JEEQGEN_DATA_DIR`, or use the profile-code export.
+* Each handwritten grading makes ~8 model calls (that is the price of double-checking). `JEEQGEN_DAILY_CALL_CAP` stops the quota being drained; per-user rate limits are built in.
+* The key is paid usage: keep `JEEQGEN_DAILY_CALL_CAP` low and set a monthly spend limit in your OpenAI billing settings.
+* RAG over your own question bank is optional (`requirements-rag.txt`, `CHROMA_DB_PATH`); the public image runs without it (`JEEQGEN_DISABLE_RAG=1`).
+
+## Benchmark results
+See [`eval/RESULTS.md`](eval/RESULTS.md): default setup (gpt-5.4-mini) – 23/24 verdicts, 0 correct solutions marked wrong, 0 wrong solutions passed.
+
+## Validation surveys
+`/survey/aspirants` (JEE students) and `/survey/iitians` (JEE-Advanced qualifiers) – see `SURVEY_PLAN.md`. Responses: `/survey-results?key=$JEEQGEN_ADMIN_KEY&fmt=csv`. Standalone copies for sharing offline live in `surveys/`; rebuild with `python tools/build_surveys.py`.
+
+## Layout
+`agents/` grading, equivalence, question verification, generation · `prompts/` · `db/` SQLite + profile logic · `web/` FastAPI app, security, quick-check · `templates/`, `static/` · `eval/` benchmark · `surveys_src/` survey sources · `tests/`

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>JEEQGen — AI Question Generator</title>
+    <link rel="stylesheet" href="/static/style.css?v=7">
+  </head>
+  <body>
+    <!-- animated background particles -->
+    <div class="bg-particles">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span>
+    </div>
+
+    <div class="container fade-in">
+      <header class="app-header">
+        <div class="header-row">
+          <div class="hero-icon">🧠</div>
+          <a class="user-badge" href="/character-profile" title="Open your learning profile">👤 {{ username | display }}</a>
+        </div>
+        <h1>JEEQGen</h1>
+        <p class="tagline">AI-powered question generator for JEE &amp; IPhO preparation</p>
+      </header>
+
+      {% if error %}
+        <div class="error slide-up">{{ error }}</div>
+      {% endif %}
+
+      {% if overview and overview.attempts %}
+        <div class="stat-row slide-up">
+          <div class="mini-stat"><b>{{ overview.graded }}</b><span>solutions checked</span></div>
+          <div class="mini-stat"><b>{{ ((overview.accuracy or 0) * 100)|round|int }}%</b><span>fully correct</span></div>
+          <div class="mini-stat"><b>{{ overview.streak_days }}</b><span>day streak</span></div>
+          <div class="mini-stat"><b>{{ open_weaknesses|length }}</b><span>open weak spots</span></div>
+        </div>
+      {% endif %}
+
+      {% if focus %}
+        <div class="focus-card slide-up">
+          <h3>🎯 Smart practice</h3>
+          <p class="fine">Your weakest topics right now: {% for f in focus %}<strong>{{ f.topic }}</strong> ({{ (f.mastery*100)|round|int }}%){{ ', ' if not loop.last }}{% endfor %}.
+          {% if open_weaknesses %}Open weak spots like <em>{{ open_weaknesses[0] }}</em> will be built into the questions.{% endif %}</p>
+          <form action="/smart-practice" method="post" class="fc-row">
+            <select name="goal"><option>JEE Advanced</option><option>JEE Mains</option><option>IPhO</option></select>
+            <select name="subject"><option>Physics</option><option>Chemistry</option><option>Maths</option></select>
+            <button class="button primary" type="submit">Practise my weak spots →</button>
+          </form>
+        </div>
+      {% endif %}
+
+      <form id="genForm" action="/generate" method="post" class="gen-form slide-up">
+        <div class="form-group">
+          <label for="goal">Choose Goal</label>
+          <select id="goal" name="goal">
+            <option>JEE Mains</option>
+            <option>JEE Advanced</option>
+            <option>IPhO</option>
+          </select>
+        </div>
+
+        <div id="subject-block" class="form-group">
+          <label for="subject">Choose Subject</label>
+          <select id="subject" name="subject">
+            {% for s in subjects %}
+              <option>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div id="chemistry-block" class="form-group" style="display:none;">
+          <label for="chemistry_subsubject">Chemistry Sub-subject</label>
+          <select id="chemistry_subsubject" name="chemistry_subsubject">
+            <option value="">--</option>
+            <option>Organic</option>
+            <option>Inorganic</option>
+            <option>Physical</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="topics">Topics <span class="hint">(comma-separated)</span></label>
+          <input id="topics" name="topics" placeholder="Tap topics below or type your own" autocomplete="off" required />
+          <div class="chip-row" id="topicChips"></div>
+        </div>
+
+        <button type="submit" class="button primary pulse-hover">
+          <span class="btn-icon">⚡</span> Generate
+        </button>
+      </form>
+
+      <footer class="app-footer">
+        <p class="fine">Every question is solved twice by independent AI examiners before it reaches you.</p>
+        <a href="/history" class="switch-user-link">📋 View Question History</a>
+        &nbsp;·&nbsp;
+        <a href="/character-profile" class="switch-user-link">🧬 View Learning Profile</a>
+        &nbsp;·&nbsp;
+        <a href="/logout" class="switch-user-link">Switch profile</a>
+      </footer>
+    </div>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loadingOverlay" class="loading-overlay" style="display:none">
+      <div class="loading-card">
+        <div class="orbit-spinner">
+          <div class="orbit"></div>
+          <div class="orbit"></div>
+          <div class="orbit"></div>
+        </div>
+        <h2 class="loading-title">Generating Questions<span class="loading-dots"></span></h2>
+        <p class="loading-sub">Our AI agents are crafting your problem set</p>
+        <div class="loading-stages">
+          <div class="stage active" id="stage-retrieve">
+            <span class="stage-indicator"></span>
+            <span>Retrieving relevant content</span>
+          </div>
+          <div class="stage" id="stage-generate">
+            <span class="stage-indicator"></span>
+            <span>Generating questions</span>
+          </div>
+          <div class="stage" id="stage-validate">
+            <span class="stage-indicator"></span>
+            <span>Validating &amp; rendering</span>
+          </div>
+        </div>
+        <div class="timer-display">
+          <span class="timer-icon">⏱</span>
+          <span id="timerValue">0s</span>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+      /* ── Subject / Goal toggling ── */
+      const goalSelect = document.getElementById('goal');
+      const subjectSelect = document.getElementById('subject');
+      const chemBlock = document.getElementById('chemistry-block');
+      const subjectBlock = document.getElementById('subject-block');
+
+      function toggleChem() {
+        chemBlock.style.display = subjectSelect.value === 'Chemistry' ? 'block' : 'none';
+      }
+      function toggleSubject() {
+        if (goalSelect.value === 'IPhO') {
+          subjectBlock.style.display = 'none';
+          subjectSelect.value = 'Physics';
+          chemBlock.style.display = 'none';
+        } else {
+          subjectBlock.style.display = '';
+          toggleChem();
+        }
+      }
+      subjectSelect.addEventListener('change', toggleChem);
+      goalSelect.addEventListener('change', toggleSubject);
+      window.addEventListener('load', toggleSubject);
+
+      /* ── Topic chips ── */
+      const TOPICS = {
+        Physics: ['Kinematics','Newton\'s laws & friction','Work, energy & power','Rotational motion','Gravitation','SHM & oscillations','Waves & sound','Fluid mechanics','Thermodynamics','Kinetic theory','Electrostatics','Current electricity','Magnetism & EMI','AC circuits','Ray & wave optics','Modern physics'],
+        Maths: ['Limits & continuity','Differentiation & applications','Definite integration','Differential equations','Matrices & determinants','Complex numbers','Permutations & combinations','Probability','Binomial theorem','Vectors & 3D geometry','Conic sections','Sequences & series','Trigonometry','Straight lines & circles'],
+        Physical: ['Mole concept','Chemical thermodynamics','Chemical equilibrium','Ionic equilibrium','Electrochemistry','Chemical kinetics','Solutions','Atomic structure'],
+        Organic: ['GOC & isomerism','Reaction mechanisms','Stereochemistry','Aldehydes & ketones','Carboxylic acids','Amines','Biomolecules','Hydrocarbons'],
+        Inorganic: ['Periodic properties','Chemical bonding','Coordination compounds','p-block elements','d & f block','Metallurgy','Qualitative analysis','s-block']
+      };
+      const topicsInput = document.getElementById('topics');
+      const chipRow = document.getElementById('topicChips');
+      function chipKey() {
+        if (goalSelect.value === 'IPhO') return 'Physics';
+        if (subjectSelect.value === 'Chemistry') return document.getElementById('chemistry_subsubject').value || 'Physical';
+        return subjectSelect.value;
+      }
+      function currentTopics() { return topicsInput.value.split(',').map(t => t.trim()).filter(Boolean); }
+      function renderChips() {
+        const sel = currentTopics().map(t => t.toLowerCase());
+        chipRow.innerHTML = '';
+        (TOPICS[chipKey()] || []).forEach(t => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = 'chip' + (sel.includes(t.toLowerCase()) ? ' on' : ''); b.textContent = t;
+          b.onclick = () => {
+            let cur = currentTopics(); const i = cur.findIndex(x => x.toLowerCase() === t.toLowerCase());
+            if (i >= 0) cur.splice(i, 1); else if (cur.length < 6) cur.push(t); else return toast('Pick up to 6 topics');
+            topicsInput.value = cur.join(', '); renderChips();
+          };
+          chipRow.appendChild(b);
+        });
+      }
+      [goalSelect, subjectSelect, document.getElementById('chemistry_subsubject')].forEach(el => el.addEventListener('change', () => { topicsInput.value = ''; renderChips(); }));
+      topicsInput.addEventListener('input', renderChips);
+      window.addEventListener('load', renderChips);
+
+      /* ── Loading overlay + timer ── */
+      const form = document.getElementById('genForm');
+      const overlay = document.getElementById('loadingOverlay');
+      const timerEl = document.getElementById('timerValue');
+      let seconds = 0, timerInterval = null;
+
+      form.addEventListener('submit', function() {
+        overlay.style.display = 'flex';
+        seconds = 0;
+        timerEl.textContent = '0s';
+        timerInterval = setInterval(() => {
+          seconds++;
+          if (seconds < 60) timerEl.textContent = seconds + 's';
+          else timerEl.textContent = Math.floor(seconds/60) + 'm ' + (seconds%60) + 's';
+        }, 1000);
+
+        // Advance stages for visual feedback
+        setTimeout(() => {
+          document.getElementById('stage-retrieve').classList.add('completed');
+          document.getElementById('stage-retrieve').classList.remove('active');
+          document.getElementById('stage-generate').classList.add('active');
+        }, 5000);
+        setTimeout(() => {
+          document.getElementById('stage-generate').classList.add('completed');
+          document.getElementById('stage-generate').classList.remove('active');
+          document.getElementById('stage-validate').classList.add('active');
+        }, 15000);
+      });
+    </script>
+  </body>
+</html>

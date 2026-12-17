@@ -1,0 +1,4 @@
+# Optional: only needed if you have a populated Chroma vector store (see README, "RAG").
+-r requirements.txt
+chromadb
+sentence-transformers

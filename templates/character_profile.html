@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Learning Profile — JEEQGen</title>
+    <link rel="stylesheet" href="/static/style.css?v=7">
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [['\\(', '\\)']],
+          displayMath: [['$$', '$$']],
+          processEscapes: true,
+          processEnvironments: true
+        },
+        options: {
+          skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+        }
+      };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  </head>
+  <body>
+    <div class="bg-particles">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="container fade-in">
+      <header class="app-header">
+        <div class="header-row">
+          <h1><span class="logo-icon">🧠</span> JEEQGen <span class="badge">Learning Profile</span></h1>
+          <div class="user-badge">👤 {{ username | display }}</div>
+        </div>
+        <p class="tagline">A living portrait of <strong>{{ username | display }}</strong>'s strengths and recurring weak spots — built only from mistakes we could quote and double-check</p>
+      </header>
+
+      <!-- Summary stats -->
+      <section class="history-stats slide-up">
+        <div class="stat-pill">
+          <span class="stat-number">{{ total_entries }}</span>
+          <span class="stat-label">Solutions Analyzed</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-number">{{ weakness_chips|length }}</span>
+          <span class="stat-label">Distinct Weaknesses</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-number">{{ topic_chips|length }}</span>
+          <span class="stat-label">Topics Covered</span>
+        </div>
+        <div class="stat-pill stat-pill--good">
+          <span class="stat-number">{{ improved_count }}</span>
+          <span class="stat-label">Weaknesses Improved</span>
+        </div>
+      </section>
+
+
+      {% if mastery %}
+      <section class="profile-section slide-up" style="animation-delay:.03s">
+        <h2>📊 Topic mastery</h2>
+        <p class="hint-text">Recency-weighted: correct = 100%, partly right = 50%, wrong = 0%. Unreadable or doubtful-reference attempts don't count against you. Tap a topic to practise it.</p>
+        {% for m in mastery %}
+          <div class="mastery-row">
+            <span class="nm">{{ m.topic }} <span class="fine">· {{ m.attempts }} try{{ '' if m.attempts == 1 else 's' }}{{ ' ↑' if m.trend == 'up' else ' ↓' if m.trend == 'down' else '' }}</span></span>
+            <span class="bar"><i class="lv-{{ m.level }}" style="width:0" data-w="{{ (m.mastery*100)|round|int }}"></i></span>
+            <span class="pct">{{ (m.mastery*100)|round|int }}%</span>
+          </div>
+        {% endfor %}
+        <form action="/smart-practice" method="post" class="fc-row" style="margin-top:1rem">
+          <select name="goal"><option>JEE Advanced</option><option>JEE Mains</option><option>IPhO</option></select>
+          <select name="subject"><option>Physics</option><option>Chemistry</option><option>Maths</option></select>
+          <button class="button primary" type="submit">🎯 Practise my weakest topics</button>
+        </form>
+      </section>
+      {% endif %}
+
+      {% if improvements %}
+        <!-- Improvements: weaknesses the user has since resolved -->
+        <section class="profile-section slide-up" style="animation-delay:.05s">
+          <h2>✅ Recent Improvements</h2>
+          <p class="hint-text">Weak spots you've since overcome — by redoing the question correctly, or by visibly using the skill correctly in a different problem.</p>
+          <div class="improvement-list">
+            {% for imp in improvements %}
+              <div class="improvement-card">
+                <div class="improvement-head">
+                  <span class="improvement-icon">📈</span>
+                  <span class="improvement-label">{{ imp.label }}</span>
+                  <span class="verdict-badge verdict-{{ imp.verdict }}">{{ imp.verdict | replace('_', ' ') }}</span>
+                </div>
+                <div class="improvement-meta">
+                  <span class="meta-tag goal-tag">{{ imp.goal }}</span>
+                  <span class="meta-tag subject-tag">{{ imp.subject }}</span>
+                  {% if imp.topics %}<span class="meta-tag topic-tag">{{ imp.topics }}</span>{% endif %}
+                </div>
+                <div class="improvement-timeline">
+                  <span class="timeline-step timeline-fail">❌ First failed: <strong>{{ imp.first_failed_at[:10] if imp.first_failed_at else '—' }}</strong></span>
+                  <span class="timeline-arrow">→</span>
+                  <span class="timeline-step timeline-pass">✅ Improved: <strong>{{ imp.improved_at[:10] if imp.improved_at else '—' }}</strong></span>
+                  <span class="timeline-attempts">after {{ imp.attempts }} attempt{{ '' if imp.attempts == 1 else 's' }}</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if entries %}
+        <!-- Aggregate weakness chips -->
+        <section class="profile-section slide-up" style="animation-delay:.1s">
+          <h2>🎯 Recorded Weaknesses</h2>
+          <p class="hint-text">These labels are fed into the question generator whenever you target the same goal &amp; topics. Items marked <span class="weakness-chip is-improved" style="display:inline-block; padding:2px 8px;">improved</span> have been resolved. Hover a chip for details.</p>
+          <div class="chip-cloud">
+            {% for label, count, improved, description in weakness_chips %}
+              <span class="weakness-chip{% if improved %} is-improved{% endif %}" title="{% if description %}{{ description }} {% endif %}{% if improved %}(✓ Resolved: you have since solved a question demonstrating this correctly.){% else %}(Still active — re-attempt a similar question to resolve it.){% endif %}">
+                {% if improved %}<span class="chip-tick">✓</span>{% endif %}
+                <span class="chip-text">{{ label }}</span>
+                <span class="chip-count">×{{ count }}</span>
+              </span>
+            {% endfor %}
+          </div>
+        </section>
+
+        <!-- Topic coverage -->
+        <section class="profile-section slide-up" style="animation-delay:.18s">
+          <h2>📚 Topics Showing Lack of Preparation</h2>
+          <div class="chip-cloud">
+            {% for topic, count in topic_chips %}
+              <span class="topic-chip">
+                <span class="chip-text">{{ topic }}</span>
+                <span class="chip-count">×{{ count }}</span>
+              </span>
+            {% endfor %}
+          </div>
+        </section>
+
+        <!-- Per-entry list with delete checkboxes -->
+        <form id="deleteForm" action="/delete-weaknesses" method="post">
+        <section class="profile-section slide-up" style="animation-delay:.26s">
+          <div class="section-head-row">
+            <h2>🗂 Individual Analyses</h2>
+            <div class="head-actions">
+              <label class="select-all-label">
+                <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                <span>Select All</span>
+              </label>
+              <button type="button" id="deleteBtn" class="btn-delete" style="display:none" onclick="confirmDeleteSelected()">
+                🗑 Delete Selected (<span id="deleteCount">0</span>)
+              </button>
+              <button type="button" class="btn-delete-all" onclick="confirmDeleteAll()">💣 Wipe Profile</button>
+            </div>
+          </div>
+
+          {% for e in entries %}
+            <div class="profile-entry">
+              <div class="entry-head">
+                <label class="q-checkbox">
+                  <input type="checkbox" name="wid" value="{{ e.id }}" onchange="updateDeleteBtn()">
+                </label>
+                <span class="verdict-badge verdict-{{ e.analysis.verdict }}">{{ (e.analysis.verdict or 'reviewed') | replace('_', ' ') }}</span>
+                <span class="meta-tag goal-tag">{{ e.goal }}</span>
+                <span class="meta-tag subject-tag">{{ e.subject }}</span>
+                <span class="meta-tag date-tag">{{ e.created_at[:10] }}</span>
+              </div>
+              <div class="entry-question">{{ e.question_text | replace('\n', '<br>') | safe }}</div>
+              {% if e.topics %}
+                <div class="entry-topics"><strong>Topics:</strong> {{ e.topics }}</div>
+              {% endif %}
+              {% if e.analysis.weaknesses %}
+                <div class="entry-weaknesses">
+                  {% for w in e.analysis.weaknesses %}
+                    <span class="weakness-chip small">{{ w }}</span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              <a href="/analysis/{{ e.id }}" class="btn-view-analysis">📊 View Full Analysis</a>
+            </div>
+          {% endfor %}
+        </section>
+        </form>
+      {% else %}
+        <p class="empty slide-up">No solutions analyzed yet. Generate questions, attempt them, and click <strong>📤 Submit Solution</strong> to start building your profile.</p>
+      {% endif %}
+
+      <!-- Hidden form used for delete-all -->
+      <form id="deleteAllForm" action="/delete-weaknesses" method="post" style="display:none">
+        <input type="hidden" name="delete_all" value="1">
+      </form>
+
+      <div class="action-bar slide-up" style="animation-delay:.36s">
+        <a href="/home" class="button primary">⚡ Generate More</a>
+        <a href="/history" class="button secondary" style="margin-left:.5rem">📋 Question History</a>
+        <a href="/logout" class="button secondary" style="margin-left:.5rem">Switch profile</a>
+      </div>
+      <details class="resume-box" style="margin-top:1rem"><summary>💾 Keep this profile / open it on another device</summary>
+        <p class="fine" style="margin:.5rem 0">Your progress lives in this browser. To continue elsewhere, open <code>/resume?code=…</code> with this private code (treat it like a password):</p>
+        <div class="code-box" id="pcode">{{ profile_code }}</div>
+        <button class="chip" type="button" onclick="navigator.clipboard.writeText(document.getElementById('pcode').textContent).then(()=>toast('Copied'))">Copy code</button>
+      </details>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+      window.addEventListener("load", () => setTimeout(() => document.querySelectorAll(".mastery-row .bar i").forEach(i => i.style.width = i.dataset.w + "%"), 80));
+      function updateDeleteBtn() {
+        const checks = document.querySelectorAll('input[name="wid"]:checked');
+        const btn = document.getElementById('deleteBtn');
+        const count = document.getElementById('deleteCount');
+        if (checks.length > 0) {
+          btn.style.display = 'inline-block';
+          count.textContent = checks.length;
+        } else {
+          btn.style.display = 'none';
+        }
+      }
+      function toggleSelectAll() {
+        const all = document.getElementById('selectAll').checked;
+        document.querySelectorAll('input[name="wid"]').forEach(cb => cb.checked = all);
+        updateDeleteBtn();
+      }
+      function confirmDeleteSelected() {
+        const n = document.querySelectorAll('input[name="wid"]:checked').length;
+        if (n === 0) return;
+        if (confirm('Delete ' + n + ' weakness entr' + (n === 1 ? 'y' : 'ies') + '? This cannot be undone.')) {
+          document.getElementById('deleteForm').submit();
+        }
+      }
+      function confirmDeleteAll() {
+        if (confirm('⚠ This will permanently wipe your ENTIRE learning profile (all recorded weaknesses). Continue?')) {
+          document.getElementById('deleteAllForm').submit();
+        }
+      }
+      window.addEventListener('load', function() {
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+        }
+      });
+    </script>
+  </body>
+</html>

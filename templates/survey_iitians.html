@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>IITians study · JEEQGen</title>
+<style>:root{--bg:#0d1117;--card:#161b24;--line:#272f3d;--tx:#e8ecf3;--mut:#8b95a7;--ac:#7c6cf6;--ac2:#22b8cf;--ok:#2fbf8f;--bad:#ef5b5b;--warn:#f5a524}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:18px 16px 90px}
+.top{display:flex;align-items:center;gap:10px;margin:6px 0 14px}
+.logo{font-weight:800;font-size:19px;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:2px 9px}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin-bottom:6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .35s}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 18px;margin-bottom:14px;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:23px;margin:4px 0 8px}h2{font-size:19px;margin:0 0 4px}.sub{color:var(--mut);font-size:14.5px;margin:0 0 14px}
+.q{margin:18px 0 6px;font-weight:600}.q small{display:block;font-weight:400;color:var(--mut);margin-top:2px}
+.req::after{content:" *";color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#10151d;color:var(--tx);padding:10px 14px;border-radius:12px;cursor:pointer;font:inherit;font-size:15px;transition:.15s;min-height:44px}
+.chip:hover{border-color:var(--ac)}.chip.on{background:linear-gradient(135deg,#3b2fb8,#1b7f95);border-color:transparent;color:#fff}
+.scale{display:grid;gap:6px}.scale .chip{padding:10px 0;text-align:center}.lab{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-top:5px}
+input[type=range]{width:100%;accent-color:var(--ac);height:30px}.rv{font-weight:700;color:var(--ac2)}
+textarea{width:100%;min-height:90px;background:#10151d;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
+textarea:focus{outline:none;border-color:var(--ac)}
+.btn{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:0;border-radius:12px;padding:13px 22px;font:inherit;font-weight:700;cursor:pointer;min-height:46px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1px}
+.work{background:#0b0f15;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:15px/1.8 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:10px 0}
+.work .ln{display:flex;gap:10px;padding:1px 6px;border-radius:6px;cursor:default}.work .ln b{color:var(--mut);min-width:28px}
+.work.pick .ln{cursor:pointer}.work.pick .ln:hover{background:#1b2330}.work .ln.on{background:#2a2160;outline:1px solid var(--ac)}
+.work .ln.bad{background:#3a1820;outline:1px solid var(--bad)}.work .ln.good{background:#12332b;outline:1px solid var(--ok)}
+.fb{border-left:3px solid var(--ac2);background:#0f1822;border-radius:0 12px 12px 0;padding:10px 14px;margin:12px 0;font-size:15px}
+.fb.plain{border-color:var(--mut)}.fb h4{margin:0 0 4px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.alloc{display:grid;gap:8px}.alloc .row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#10151d;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.alloc .row span.n{font-weight:700;min-width:26px;text-align:center}.alloc button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#1a2230;color:var(--tx);font-size:19px;cursor:pointer}
+.left{font-weight:700}.left.z{color:var(--ok)}.left.o{color:var(--bad)}
+.itemq{font-size:16.5px;line-height:1.6;background:#0b0f15;border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0 6px;white-space:pre-wrap}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-right:6px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.stat div{background:#10151d;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}.stat b{display:block;font-size:24px;color:var(--ac2)}.stat span{font-size:12.5px;color:var(--mut)}
+.small{font-size:13px;color:var(--mut)}.hide{display:none}
+.dots{display:flex;gap:6px;justify-content:center;margin:2px 0 12px}.dots i{width:8px;height:8px;border-radius:9px;background:var(--line)}.dots i.on{background:var(--ac)}.dots i.dn{background:var(--ok)}
+@media(max-width:480px){.chip{padding:10px 12px}.card{padding:16px 14px}}
+</style></head>
+<body><div id="app"></div>
+<script>window.SURVEY_DATA={"items": [], "diagnoses": []};window.JEEQGEN_BASE="";</script>
+<script>/* Tiny survey engine: declarative steps, validation, timing, no back-button (answers are locked once given). */
+(function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  window.Survey = function (cfg) {
+    const A = {}, T = {}, EXTRA = {};
+    const steps = cfg.steps;
+    let idx = -1, t0 = 0;
+    const root = $('#app');
+    root.innerHTML = '<div class="wrap"><div class="top"><span class="logo">🧠 JEEQGen</span><span class="tag" id="tg"></span></div><div class="bar"><i id="pg"></i></div><div class="meta"><span id="st"></span><span id="eta"></span></div><div id="stage"></div></div>';
+    $('#tg').textContent = cfg.tag;
+    const stage = $('#stage');
+
+    const ctx = {
+      A, EXTRA, esc, el, shuffle,
+      set(k, v) { A[k] = v; },
+      get(k) { return A[k]; },
+    };
+
+    function field(f, box) {
+      if (f.when && !f.when(A)) return;
+      const wrap = el('div'); wrap.dataset.f = f.id;
+      if (f.type === 'note') { wrap.innerHTML = f.html; box.appendChild(wrap); return; }
+      wrap.appendChild(el('div', 'q' + (f.optional ? '' : ' req'), esc(f.q) + (f.hint ? `<small>${esc(f.hint)}</small>` : '')));
+      const body = el('div'); wrap.appendChild(body);
+      const rerender = () => render(false);
+      if (f.type === 'single' || f.type === 'multi') {
+        const chips = el('div', 'chips');
+        f.options.forEach(o => {
+          const val = typeof o === 'string' ? o : o.v, lab = typeof o === 'string' ? o : o.l;
+          const b = el('button', 'chip', esc(lab)); b.type = 'button';
+          const on = () => f.type === 'single' ? A[f.id] === val : (A[f.id] || []).includes(val);
+          if (on()) b.classList.add('on');
+          b.onclick = () => {
+            if (f.type === 'single') A[f.id] = val;
+            else { const s = new Set(A[f.id] || []); if (f.exclusive && f.exclusive === val) s.clear(); else if (f.exclusive) s.delete(f.exclusive); s.has(val) ? s.delete(val) : s.add(val); A[f.id] = [...s]; }
+            rerender();
+          };
+          chips.appendChild(b);
+        });
+        body.appendChild(chips);
+      } else if (f.type === 'scale') {
+        const n = f.max - f.min + 1, g = el('div', 'scale'); g.style.gridTemplateColumns = `repeat(${n},1fr)`;
+        for (let v = f.min; v <= f.max; v++) { const b = el('button', 'chip' + (A[f.id] === v ? ' on' : ''), v); b.type = 'button'; b.onclick = () => { A[f.id] = v; rerender(); }; g.appendChild(b); }
+        body.appendChild(g); body.appendChild(el('div', 'lab', `<span>${esc(f.lo || '')}</span><span>${esc(f.hi || '')}</span>`));
+      } else if (f.type === 'slider') {
+        const r = el('input'); r.type = 'range'; r.min = f.min; r.max = f.max; r.step = f.step || 1; r.value = A[f.id] != null ? A[f.id] : Math.round((f.min + f.max) / 2);
+        const out = el('div', 'lab', `<span>${esc(f.lo || f.min)}</span><span class="rv"></span><span>${esc(f.hi || f.max)}</span>`);
+        const show = () => out.querySelector('.rv').textContent = A[f.id] != null ? r.value + (f.unit || '') : 'drag to answer';
+        r.oninput = () => { A[f.id] = +r.value; show(); }; show();
+        body.appendChild(r); body.appendChild(out);
+      } else if (f.type === 'text') {
+        const t = el('textarea'); t.placeholder = f.placeholder || ''; t.value = A[f.id] || ''; t.oninput = () => A[f.id] = t.value;
+        body.appendChild(t);
+      } else if (f.type === 'alloc') {
+        const cur = A[f.id] || (A[f.id] = Object.fromEntries(f.options.map(o => [o, 0])));
+        const left = () => f.total - Object.values(cur).reduce((a, b) => a + b, 0);
+        const head = el('div', 'small'); const upd = () => { const l = left(); head.innerHTML = `Left to place: <span class="left ${l === 0 ? 'z' : l < 0 ? 'o' : ''}">${l}</span> ${esc(f.unit || '')}`; };
+        const g = el('div', 'alloc');
+        f.options.forEach(o => {
+          const r = el('div', 'row', `<span>${esc(o)}</span><span><button type="button">−</button> <span class="n">${cur[o]}</span> <button type="button">+</button></span>`);
+          const [mi, pl] = r.querySelectorAll('button'), n = r.querySelector('.n');
+          mi.onclick = () => { if (cur[o] > 0) { cur[o]--; n.textContent = cur[o]; upd(); } };
+          pl.onclick = () => { if (left() > 0) { cur[o]++; n.textContent = cur[o]; upd(); } };
+          g.appendChild(r);
+        });
+        body.appendChild(head); upd(); body.appendChild(g);
+      }
+      box.appendChild(wrap);
+    }
+
+    function missing(s) {
+      for (const f of s.fields || []) {
+        if (f.type === 'note' || f.optional || (f.when && !f.when(A))) continue;
+        const v = A[f.id];
+        if (f.type === 'multi' ? !(v && v.length) : f.type === 'text' ? !(v && v.trim().length >= (f.min || 1)) :
+          f.type === 'alloc' ? Object.values(v || {}).reduce((a, b) => a + b, 0) !== f.total : v == null) return f;
+      }
+      return null;
+    }
+
+    function render(fresh) {
+      const s = steps[idx];
+      if (fresh) { stage.innerHTML = ''; }
+      let card = stage.firstChild;
+      if (!card || fresh) { card = el('div', 'card'); stage.innerHTML = ''; stage.appendChild(card); }
+      const y = window.scrollY;
+      card.innerHTML = '';
+      if (s.title) card.appendChild(el('h2', '', esc(s.title)));
+      if (s.sub) card.appendChild(el('p', 'sub', s.sub));
+      const body = el('div'); card.appendChild(body);
+      (s.fields || []).forEach(f => field(f, body));
+      const err = el('div', 'err');
+      const nav = el('div', 'nav'); const last = idx === steps.length - 1;
+      const nextBtn = el('button', 'btn', s.cta || (last ? 'Submit' : 'Continue →')); nextBtn.type = 'button';
+      let custom = null;
+      if (s.custom) custom = s.custom(body, ctx, { next: () => advance(), setReady: v => { nextBtn && (nextBtn.disabled = !v); }, hideNav: v => nav.classList.toggle('hide', v) });
+      card.appendChild(err);
+      nav.appendChild(el('span', 'small', ''));
+      nextBtn.onclick = () => {
+        const m = missing(s);
+        if (m) { err.textContent = 'Please answer: “' + m.q + '”'; const t = card.querySelector(`[data-f="${m.id}"]`); t && t.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        if (s.validate) { const e = s.validate(A); if (e) { err.textContent = e; return; } }
+        advance();
+      };
+      nav.appendChild(nextBtn); card.appendChild(nav);
+      if (s.customReady === false) nextBtn.disabled = true;
+      if (!fresh) window.scrollTo(0, y); else window.scrollTo({ top: 0 });
+    }
+
+    function advance() {
+      if (idx >= 0) T[steps[idx].id] = Math.round((Date.now() - t0) / 100) / 10;
+      idx++; t0 = Date.now();
+      const done = idx >= steps.length;
+      $('#pg').style.width = Math.min(100, Math.round(100 * idx / steps.length)) + '%';
+      if (done) return submit();
+      $('#st').textContent = `Step ${idx + 1} of ${steps.length}`;
+      $('#eta').textContent = '≈ ' + Math.max(1, Math.ceil((steps.length - idx) * (cfg.minPerStep || 0.7))) + ' min left';
+      render(true);
+    }
+
+    async function submit() {
+      stage.innerHTML = '<div class="card"><h2>Saving your answers…</h2><p class="sub">One second.</p></div>';
+      const payload = { survey: cfg.kind, version: cfg.version, answers: A, extra: EXTRA, seconds_per_step: T,
+        total_seconds: Math.round(Object.values(T).reduce((a, b) => a + b, 0)), meta: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() } };
+      let ok = false;
+      try {
+        const r = await fetch((window.JEEQGEN_BASE || '') + '/api/survey/' + cfg.kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        ok = r.ok;
+      } catch (e) { ok = false; }
+      stage.innerHTML = '';
+      const c = el('div', 'card'); stage.appendChild(c);
+      c.innerHTML = `<h1>${ok ? 'Thank you! 🙏' : 'Almost done'}</h1>` + (ok ? '<p class="sub">Your response is saved anonymously. No name, email or phone was collected.</p>' :
+        '<p class="sub">We couldn’t reach the server (are you offline, or did you open this as a file?). Please download your answers and send the file to the person who shared this form.</p>');
+      if (!ok) { const b = el('button', 'btn', '⬇ Download my answers'); b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' })); a.download = 'jeeqgen_' + cfg.kind + '_response.json'; a.click(); }; c.appendChild(b); }
+      if (cfg.after) cfg.after(c, ctx);
+      $('#pg').style.width = '100%'; $('#st').textContent = 'Done'; $('#eta').textContent = '';
+    }
+
+    advance();
+  };
+  window.SurveyUtil = { el, esc, shuffle, $ };
+})();
+</script>
+<script>/* Form 2 - IITians who cleared JEE Advanced. Blind rating + expert check of diagnoses (incl. one planted WRONG diagnosis). */
+(function () {
+  const { el, esc, shuffle } = SurveyUtil;
+  const DATA = window.SURVEY_DATA || { items: [], diagnoses: [] };
+
+  // Built-in illustrative diagnoses are used only if the organiser has not exported real grader output.
+  const BUILTIN = [
+    { id: 'd1', real: false, q: 'A particle starts from rest with constant acceleration 3 m/s². Find its speed after covering 24 m.',
+      lines: ['u = 0, a = 3, s = 24', 'v² = u² + as', 'v² = 3 × 24 = 72', 'v = 8.5 m/s'],
+      diag: 'Line 2 is wrong: the equation of motion is v² = u² + 2as – the factor 2 is missing. Everything after follows from that. Correct answer 12 m/s.', truth: 'right' },
+    { id: 'd3', real: false, q: 'Evaluate the integral of sin³x dx from 0 to π/2.',
+      lines: ['sin³x = (1 − cos²x) sin x', 'put t = cos x, dt = −sin x dx', 'I = ∫₁⁰ (1 − t²) dt', '  = −(1 − 1/3) = −2/3'],
+      diag: 'Line 3 is wrong: converting to t, the integrand should carry the minus sign from dt = −sin x dx. As written, the sign of the integral is flipped. Correct answer 2/3.', truth: 'right' },
+    { id: 'd2', real: false, decoy: true, q: 'In how many ways can a committee of 3 be chosen from 10 people?',
+      lines: ['P(10,3) = 10!/7!', '= 10 × 9 × 8', '= 720'],
+      diag: 'Line 3 is wrong: 10 × 9 × 8 is not 720 – this is an arithmetic slip. The correct answer is 120.', truth: 'wrong_line' },
+  ];
+
+  function ratingBlock(box, ctx, nav) {
+    nav.hideNav(true);
+    const items = shuffle(DATA.items || []).slice(0, 4);
+    ctx.EXTRA.items_shown = items.map(i => ({ id: i.id, source: i.source }));   // source is stored, never displayed
+    if (!items.length) { ctx.EXTRA.items_missing = true; box.innerHTML = '<p class="sub">No sample questions are loaded for this form – skipping.</p>'; setTimeout(() => nav.next(), 600); return; }
+    let k = 0;
+    function show() {
+      const it = items[k], rec = {}, t0 = Date.now();
+      box.innerHTML = '';
+      box.appendChild(el('div', 'dots', items.map((_, i) => `<i class="${i < k ? 'dn' : i === k ? 'on' : ''}"></i>`).join('')));
+      box.appendChild(el('div', 'small', `Question ${k + 1} of ${items.length} · ${esc(it.subject || '')} · all questions come from a mixed pool; the source is hidden`));
+      box.appendChild(el('div', 'itemq', esc(it.text)));
+      const qs = [
+        ['solv', 'Is it solvable as stated?', ['Yes – one clear answer', 'Ambiguous', 'Missing / wrong data', 'Out of syllabus']],
+        ['level', 'What level does it feel like?', ['Below JEE Main', 'JEE Main', 'JEE Adv – moderate', 'JEE Adv – hard']],
+        ['real', 'Could it appear in a real JEE paper?', ['Yes', 'Maybe', 'No']],
+        ['who', 'Who wrote it?', ['Experienced human setter', 'AI', 'Can’t tell']],
+      ];
+      qs.forEach(([key, text, opts]) => {
+        box.appendChild(el('div', 'q', esc(text)));
+        const c = el('div', 'chips');
+        opts.forEach(o => { const b = el('button', 'chip', esc(o)); b.type = 'button'; b.onclick = () => { rec[key] = o; c.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); chk(); }; c.appendChild(b); });
+        box.appendChild(c);
+      });
+      box.appendChild(el('div', 'q', 'Would a serious aspirant learn something from solving it?'));
+      const g = el('div', 'scale'); g.style.gridTemplateColumns = 'repeat(5,1fr)';
+      for (let v = 1; v <= 5; v++) { const b = el('button', 'chip', v); b.type = 'button'; b.onclick = () => { rec.value = v; g.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); chk(); }; g.appendChild(b); }
+      box.appendChild(g); box.appendChild(el('div', 'lab', '<span>nothing</span><span>a lot</span>'));
+      const go = el('button', 'btn', k + 1 < items.length ? 'Next question →' : 'Continue →'); go.disabled = true; go.style.marginTop = '16px'; box.appendChild(go);
+      function chk() { go.disabled = !(rec.solv && rec.level && rec.real && rec.who && rec.value); }
+      go.onclick = () => { rec.id = it.id; rec.secs = Math.round((Date.now() - t0) / 100) / 10; (ctx.EXTRA.ratings = ctx.EXTRA.ratings || []).push(rec); k++; k < items.length ? show() : nav.next(); window.scrollTo(0, 0); };
+    }
+    show();
+  }
+
+  function diagnosisBlock(box, ctx, nav) {
+    nav.hideNav(true);
+    const real = (DATA.diagnoses || []).map(d => ({ ...d, real: true, truth: null }));
+    const cases = shuffle([...(real.length ? real.slice(0, 2) : BUILTIN.filter(b => !b.decoy)), BUILTIN.find(b => b.decoy)]);
+    let k = 0;
+    function show() {
+      const c = cases[k], rec = { id: c.id, decoy: !!c.decoy, real: !!c.real }, t0 = Date.now();
+      box.innerHTML = '';
+      box.appendChild(el('div', 'dots', cases.map((_, i) => `<i class="${i < k ? 'dn' : i === k ? 'on' : ''}"></i>`).join('')));
+      box.appendChild(el('div', 'small', `Case ${k + 1} of ${cases.length} · a student’s handwritten working and what a feedback tool said about it`));
+      box.appendChild(el('div', 'q', esc(c.q)));
+      const w = el('div', 'work'); c.lines.forEach((l, i) => w.appendChild(el('div', 'ln', `<b>S${i + 1}</b><span>${esc(l)}</span>`))); box.appendChild(w);
+      box.appendChild(el('div', 'fb', `<h4>Tool’s diagnosis</h4>${esc(c.diag)}`));
+      box.appendChild(el('div', 'q', 'Your verdict on this diagnosis'));
+      const opts = ['Exactly right', 'Right line, wrong reason', 'Flags the wrong line', 'Misses the real error'];
+      const ch = el('div', 'chips'); opts.forEach(o => { const b = el('button', 'chip', esc(o)); b.type = 'button'; b.onclick = () => { rec.verdict = o; ch.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); chk(); }; ch.appendChild(b); }); box.appendChild(ch);
+      box.appendChild(el('div', 'q', 'Would you let a student act on this without a teacher checking?'));
+      const ch2 = el('div', 'chips'); ['Yes', 'Only with a warning', 'No'].forEach(o => { const b = el('button', 'chip', esc(o)); b.type = 'button'; b.onclick = () => { rec.trust = o; ch2.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); chk(); }; ch2.appendChild(b); }); box.appendChild(ch2);
+      const go = el('button', 'btn', k + 1 < cases.length ? 'Next case →' : 'Continue →'); go.disabled = true; go.style.marginTop = '16px'; box.appendChild(go);
+      function chk() { go.disabled = !(rec.verdict && rec.trust); }
+      go.onclick = () => { rec.secs = Math.round((Date.now() - t0) / 100) / 10; (ctx.EXTRA.diagnoses = ctx.EXTRA.diagnoses || []).push(rec); k++; k < cases.length ? show() : nav.next(); window.scrollTo(0, 0); };
+    }
+    show();
+  }
+
+  function revealBlock(box, ctx, nav) {
+    const R = ctx.EXTRA.ratings || [], src = Object.fromEntries((ctx.EXTRA.items_shown || []).map(i => [i.id, i.source]));
+    const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '–';
+    const ai = R.filter(r => src[r.id] === 'jeeqgen'), hu = R.filter(r => src[r.id] === 'human');
+    const guessed = R.filter(r => r.who !== 'Can’t tell');
+    const right = guessed.filter(r => (r.who === 'AI') === (src[r.id] === 'jeeqgen')).length;
+    box.innerHTML = '<p class="sub">Your answers are locked. Here is the reveal:</p>';
+    if (!R.length) box.appendChild(el('p', 'small', 'No sample questions were shown in this form.'));
+    else {
+      box.appendChild(el('div', 'stat', `<div><b>${ai.length}</b><span>were AI-generated (JEEQGen)</span></div><div><b>${hu.length}</b><span>were human-written</span></div><div><b>${guessed.length ? right + '/' + guessed.length : '–'}</b><span>source guesses you got right</span></div>`));
+      box.appendChild(el('div', 'stat', `<div><b>${avg(ai.map(r => r.value))}</b><span>your learning-value score, AI</span></div><div><b>${avg(hu.map(r => r.value))}</b><span>your learning-value score, human</span></div>`));
+    }
+    const d = (ctx.EXTRA.diagnoses || []).find(x => x.decoy);
+    if (d) box.appendChild(el('div', 'fb', `<h4>One more thing</h4>One of the three diagnoses was deliberately <b>wrong</b> (the “arithmetic slip” one – the real error was using permutations instead of combinations). ${d.verdict === 'Exactly right' ? 'You marked it exactly right – tools that sound confident are easy to believe, which is the very risk we are studying.' : 'You caught it – exactly the check we want students to learn.'}`));
+    const go = el('button', 'btn', 'Final questions →'); go.style.marginTop = '14px'; go.onclick = () => nav.next(); box.appendChild(go); nav.hideNav(true);
+  }
+
+  Survey({
+    kind: 'iitians', version: 1, tag: 'IIT alumni / students · 5 min', minPerStep: 1.0,
+    steps: [
+      { id: 'intro', title: 'Help us check an AI tutor – honestly', sub: 'You cleared JEE Advanced, so you’re the right judge. We’ll show a few questions (some human-written, some AI-generated – <b>we won’t say which</b>) and a few automated diagnoses of student working. Be critical. <b>Anonymous: no name, email or phone.</b>', cta: 'Start →', fields: [] },
+      { id: 'about', title: 'About you', fields: [
+        { id: 'air', q: 'JEE Advanced rank band', type: 'single', options: ['≤ 100', '101–500', '501–1500', '1501–5000', 'Prefer not to say'] },
+        { id: 'yr', q: 'Year you cleared it', type: 'single', options: ['2025–26', '2022–24', '2018–21', 'Before 2018'] },
+        { id: 'tutor', q: 'Have you taught / mentored JEE students?', type: 'single', options: ['Yes, regularly', 'Occasionally', 'No'] },
+        { id: 'strong', q: 'Your strongest subject', type: 'single', options: ['Physics', 'Chemistry', 'Mathematics'] },
+      ] },
+      { id: 'blind', title: 'Rate these questions', sub: 'Source hidden. 4 questions, ~2 minutes.', custom: ratingBlock },
+      { id: 'diag', title: 'Check the diagnoses', sub: 'Decide whether each diagnosis of a student’s working is actually correct. Some may not be.', custom: diagnosisBlock },
+      { id: 'reveal', title: 'Reveal', custom: revealBlock },
+      { id: 'overall', title: 'Final questions', fields: [
+        { id: 'wish', q: 'Would a tool like this have helped your own JEE preparation?', type: 'scale', min: 0, max: 10, lo: 'no', hi: 'a lot' },
+        { id: 'loop', q: 'Where must a human stay in the loop?', hint: 'Pick all that apply', type: 'multi', exclusive: 'Nowhere', options: ['Judging final answers', 'Diagnosing conceptual errors', 'Setting questions', 'Calibrating difficulty', 'Nowhere'] },
+        { id: 'risk', q: 'Biggest risk of students relying on it?', type: 'single', options: ['Confidently wrong feedback', 'Easy / unrealistic questions', 'Less independent thinking', 'Misreading handwriting', 'No significant risk'] },
+        { id: 'worst', q: 'What is the worst thing you noticed? (Required – we want the bad news.)', type: 'text', min: 4, placeholder: 'e.g. a question was ambiguous / a diagnosis was off / too easy…' },
+      ] },
+    ],
+  });
+})();
+</script>
+</body></html>

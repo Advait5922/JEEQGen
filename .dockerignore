@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.git
+__pycache__/
+*.pyc
+data/*.db*
+data/.secret
+data/solution_images/
+data/solution_markdown/
+eval/out/
+tests/
+.github/

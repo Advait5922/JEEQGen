@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oops — JEEQGen</title><link rel="stylesheet" href="/static/style.css?v=7"></head>
+<body><div class="container fade-in" style="text-align:center">
+<div class="hero-icon">🧭</div>
+<h1>{{ 'Slow down a little' if code == 429 else 'Something went sideways' }}</h1>
+<p class="tagline" style="margin:1rem 0">{{ message }}</p>
+<a class="button primary" href="{{ '/home' if username else '/' }}">← Back</a>
+</div></body></html>

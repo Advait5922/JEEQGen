@@ -1,0 +1,29 @@
+# secrets & personal files - never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pdf
+*.tex
+data/.secret
+# runtime data (student photos, databases)
+data/*.db
+data/*.db-*
+data/solution_images/
+data/solution_markdown/
+data/temp_pdfs/
+data/chroma_db/*
+!data/chroma_db/.gitkeep
+# python / tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+.venv/
+qgenenv/
+eval/out/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

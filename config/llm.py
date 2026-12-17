@@ -1,0 +1,233 @@
+"""
+LLM provider initialisation + a single hardened ``chat()`` entry point.
+
+Provider precedence:
+  1. LLM_PROVIDER env var ("openai" | "groq" | "gemini"), if set and its key exists.
+  2. Otherwise OpenAI if OPENAI_API_KEY, else Gemini if GEMINI_API_KEY,
+     else Groq if GROQ_API_KEY.
+
+Role-based model routing (override any via env / .env):
+  LLM_REASONING — heavy reasoning / math / grading agents
+  LLM_FAST      — mechanical text tasks (LaTeX formatting)
+  LLM_VISION    — handwritten-solution image reading (must be vision-capable)
+
+Every agent should call ``chat()`` instead of ``openai_client.chat.completions``
+directly: it adds retries with back-off, provider-correct JSON mode, o-series /
+gpt-5 temperature handling, lenient JSON parsing and a daily call budget so a
+public deployment cannot silently burn through an API quota.
+"""
+
+import json
+import os
+import re
+import threading
+import time
+from datetime import datetime, timezone
+
+from openai import OpenAI
+from dotenv import load_dotenv
+
+# Reduce PyTorch / sentence-transformers memory footprint BEFORE torch import.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
+
+load_dotenv()
+
+GROQ_API_KEY   = os.getenv("GROQ_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+
+_LLM_TIMEOUT     = float(os.getenv("LLM_TIMEOUT", "90"))
+_LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
+
+_override = (os.getenv("LLM_PROVIDER", "").strip().lower() or None)
+_have = {"openai": bool(OPENAI_API_KEY), "gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY)}
+
+if _override in _have and _have[_override]:
+    _use = _override
+elif _have["openai"]:
+    _use = "openai"
+elif _have["gemini"]:
+    _use = "gemini"
+elif _have["groq"]:
+    _use = "groq"
+elif os.getenv("JEEQGEN_ALLOW_NO_KEY", "").strip() in {"1", "true", "yes"}:
+    _use = "openai"          # offline tests / eval harness with a fake client
+else:
+    raise RuntimeError(
+        "Set OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY in your environment or .env file."
+    )
+
+if _use == "groq":
+    openai_client = OpenAI(
+        api_key=GROQ_API_KEY, base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+        timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES,
+    )
+    LLM_REASONING = os.getenv("LLM_REASONING", "openai/gpt-oss-120b")
+    LLM_FAST      = os.getenv("LLM_FAST",      "openai/gpt-oss-20b")
+    LLM_VISION    = os.getenv("LLM_VISION",    "meta-llama/llama-4-scout-17b-16e-instruct")
+elif _use == "gemini":
+    openai_client = OpenAI(
+        api_key=GEMINI_API_KEY,
+        base_url=os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+        timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES,
+    )
+    LLM_REASONING = os.getenv("LLM_REASONING", "gemini-2.5-flash")
+    LLM_FAST      = os.getenv("LLM_FAST",      "gemini-2.5-flash")
+    LLM_VISION    = os.getenv("LLM_VISION",    "gemini-2.5-flash")
+else:
+    openai_client = OpenAI(
+        api_key=OPENAI_API_KEY or "offline", timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES,
+    )
+    # Benchmarked 2026-12-17 (eval/RESULTS.md): gpt-5.4-mini end-to-end = 23/24 verdicts, 0 false errors,
+    # 0 misses, ~6 s per grading; gpt-4.1/4o marked 2/12 correct solutions wrong.
+    LLM_REASONING = os.getenv("LLM_REASONING", "gpt-5.4-mini")
+    LLM_FAST      = os.getenv("LLM_FAST",      "gpt-5.4-mini")
+    LLM_VISION    = os.getenv("LLM_VISION",    "gpt-5.4-mini")
+LLM_PROVIDER = _use
+
+# ── Mixed providers: any model name may be written "provider:model", e.g.
+#    LLM_VISION=openai:gpt-5.4   LLM_REASONING=groq:openai/gpt-oss-120b
+_BASES = {"openai": None, "groq": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+          "gemini": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}
+_KEYS = {"openai": OPENAI_API_KEY, "groq": GROQ_API_KEY, "gemini": GEMINI_API_KEY}
+_clients = {_use: openai_client}
+_clients_lock = threading.Lock()
+
+
+def _route(model: str):
+    """Return (client, provider, bare_model) for a possibly provider-prefixed model name."""
+    prov, _, bare = model.partition(":")
+    if bare and prov in _BASES:
+        with _clients_lock:
+            if prov not in _clients:
+                if not _KEYS[prov]:
+                    raise RuntimeError(f"{prov.upper()}_API_KEY is not set but model {model!r} needs it")
+                _clients[prov] = OpenAI(api_key=_KEYS[prov], base_url=_BASES[prov],
+                                        timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES)
+        return _clients[prov], prov, bare
+    return openai_client, _use, model
+
+print(f"[config.llm] provider={LLM_PROVIDER} reasoning={LLM_REASONING}, fast={LLM_FAST}, vision={LLM_VISION}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Daily call budget (protects a public deployment's API quota)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class BudgetExceeded(RuntimeError):
+    """Raised when the daily LLM-call budget is used up."""
+
+
+_DAILY_CAP = int(os.getenv("JEEQGEN_DAILY_CALL_CAP", "0") or 0)   # 0 = unlimited
+_budget_lock = threading.Lock()
+_budget = {"day": None, "n": 0}
+USAGE: dict = {}          # "provider:model" -> [calls, prompt_tokens, completion_tokens] (for cost reports)
+
+
+def budget_status() -> dict:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _budget_lock:
+        if _budget["day"] != today:
+            _budget.update(day=today, n=0)
+        return {"used": _budget["n"], "cap": _DAILY_CAP, "exhausted": bool(_DAILY_CAP and _budget["n"] >= _DAILY_CAP)}
+
+
+def _spend_budget():
+    if not _DAILY_CAP:
+        return
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with _budget_lock:
+        if _budget["day"] != today:
+            _budget.update(day=today, n=0)
+        if _budget["n"] >= _DAILY_CAP:
+            raise BudgetExceeded("Daily AI capacity for this free demo has been reached. Please try again tomorrow.")
+        _budget["n"] += 1
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Lenient JSON parsing
+# ─────────────────────────────────────────────────────────────────────────────
+
+def parse_json_lenient(raw: str):
+    """Parse model output as JSON: strips code fences, extracts the outermost
+    object/array, removes trailing commas. Raises ValueError if hopeless."""
+    if raw is None:
+        raise ValueError("empty response")
+    txt = raw.strip()
+    txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\s*```\s*$", "", txt).strip()
+    try:
+        return json.loads(txt)
+    except Exception:
+        pass
+    m = re.search(r"\{.*\}", txt, re.DOTALL)
+    if m:
+        cand = m.group(0)
+        for attempt in (cand, re.sub(r",\s*([}\]])", r"\1", cand)):
+            try:
+                return json.loads(attempt)
+            except Exception:
+                continue
+    raise ValueError(f"could not parse JSON from model output: {txt[:200]!r}")
+
+
+_NO_TEMPERATURE = re.compile(r"^(o1|o3|o4|gpt-5)", re.IGNORECASE)
+
+
+def chat(
+    messages: list,
+    *,
+    model: str | None = None,
+    temperature: float | None = 0.0,
+    json_mode: bool = False,
+    max_retries: int = 3,
+    **extra,
+):
+    """
+    One hardened chat completion.
+
+    Returns the message text, or - with ``json_mode=True`` - the parsed object.
+    Retries on transient errors (rate limits, timeouts, bad JSON) with
+    exponential back-off. Raises BudgetExceeded when the daily cap is hit.
+    """
+    client, prov, model = _route(model or LLM_REASONING)
+    kwargs = {"model": model, "messages": messages, **extra}
+    if temperature is not None and not _NO_TEMPERATURE.match(model):
+        kwargs["temperature"] = temperature
+    if _NO_TEMPERATURE.match(model) and prov == "openai" and "reasoning_effort" not in kwargs:
+        eff = os.getenv("LLM_REASONING_EFFORT", "").strip()
+        if eff:
+            kwargs["reasoning_effort"] = eff
+    if json_mode:
+        kwargs["response_format"] = {"type": "json_object"}
+
+    last: Exception | None = None
+    for attempt in range(max_retries):
+        _spend_budget()
+        try:
+            resp = client.chat.completions.create(**kwargs)
+            u = getattr(resp, "usage", None)
+            if u is not None:
+                with _budget_lock:
+                    t = USAGE.setdefault(f"{prov}:{model}", [0, 0, 0])
+                    t[0] += 1; t[1] += u.prompt_tokens or 0; t[2] += u.completion_tokens or 0
+            text = (resp.choices[0].message.content or "").strip()
+            if json_mode:
+                return parse_json_lenient(text)
+            return text
+        except BudgetExceeded:
+            raise
+        except Exception as exc:          # network / 429 / bad JSON
+            last = exc
+            msg = str(exc).lower()
+            if json_mode and "response_format" in msg and "response_format" in kwargs:
+                kwargs.pop("response_format", None)      # provider/model without JSON mode
+                continue
+            if "invalid_api_key" in msg or "incorrect api key" in msg or "401" in msg[:40]:
+                break
+            time.sleep(min(2 ** attempt, 6))
+    raise last if last else RuntimeError("chat failed")

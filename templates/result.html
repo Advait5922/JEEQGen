@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your questions — JEEQGen</title>
+  <link rel="stylesheet" href="/static/style.css?v=7">
+  <script>
+    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']], processEscapes: true, processEnvironments: true },
+      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] } };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<div class="bg-particles"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="container fade-in">
+  <header class="app-header">
+    <div class="header-row">
+      <h1><span class="logo-icon">🧠</span> JEEQGen <span class="badge">{{ goal }} · {{ subject }}</span></h1>
+      <a class="user-badge" href="/character-profile">👤 {{ username | display }}</a>
+    </div>
+    <p class="tagline">Try each one first. Use hints if you're stuck, type an answer for an instant check, or upload your handwritten working for a line-by-line review.</p>
+    {% if weakness_count and weakness_count > 0 %}
+      <p class="weakness-banner">🎯 This set is tuned to your <strong>{{ weakness_count }}</strong> open weak spot{{ '' if weakness_count == 1 else 's' }} for these topics.</p>
+    {% endif %}
+  </header>
+
+  <section class="questions-section">
+  {% for q in validated_list %}
+    {% set m = meta[loop.index0] if meta and meta|length >= loop.index else {} %}
+    {% set idx = loop.index %}
+    <div class="question-card slide-up" id="qcard-{{ idx }}" style="animation-delay:{{ loop.index0 * 0.06 }}s">
+      <div class="qcard-top">
+        <span class="q-number">{{ idx }}</span>
+        <div class="q-text">{{ q | replace('\n', '<br>') | safe }}</div>
+      </div>
+      <div class="q-meta">
+        {% if m.verified %}<span class="vbadge ok" title="Two independent AI solvers reached the same answer and a QC pass found it well-posed and at the right level.">✓ Verified</span>
+        {% elif m.verified == false %}<span class="vbadge warn" title="{{ (m.reasons or [])|join('; ') | e }}">⚠ Couldn't fully verify — treat with care</span>
+        {% else %}<span class="vbadge off">verification off</span>{% endif %}
+        {% for ex in (m.exercises or []) %}<span class="tag-target" title="This question forces you to use a skill you've struggled with">🎯 {{ ex }}</span>{% endfor %}
+      </div>
+
+      <div class="tool-row">
+        <button type="button" class="btn-ghost" data-hint="{{ idx }}" data-level="0">💡 Hint</button>
+        {% if m.verified or m.confidence in ['high','medium'] %}
+        <span class="qc" data-q="{{ idx }}">
+          <input type="text" placeholder="Type your answer" maxlength="80" aria-label="Your answer to question {{ idx }}">
+          <button type="button" class="btn-ghost" data-check="{{ idx }}">Check</button>
+        </span>
+        {% endif %}
+        <form class="solve-form" action="/solve" method="post" style="display:inline">
+          <input type="hidden" name="question" value="{{ q | e }}">
+          <input type="hidden" name="subject" value="{{ subject }}">
+          <input type="hidden" name="goal" value="{{ goal }}">
+          <button type="submit" class="btn-ghost" onclick="this.textContent='Solving…'">📖 Full solution</button>
+        </form>
+        <button type="button" class="btn-submit-sol" onclick="openUpload({{ idx }})">📤 Check my working</button>
+        {% set wid = question_weakness_map.get(idx) if question_weakness_map else None %}
+        {% if wid %}<a href="/analysis/{{ wid }}" class="btn-view-analysis-inline">📊 Last analysis</a>{% endif %}
+      </div>
+      <div class="qc-msg" id="qcmsg-{{ idx }}"></div>
+      <div id="hints-{{ idx }}"></div>
+
+      <div class="upload-panel" id="upload-panel-{{ idx }}" style="display:none"
+           data-question="{{ q | e }}" data-subject="{{ subject }}" data-goal="{{ goal }}" data-topics="{{ topics }}">
+        <div class="dropzone" id="dz-{{ idx }}" tabindex="0">
+          📷 <strong>Drop photos of your working here</strong>, or tap to choose / take a photo
+          <small>Up to 6 pages · JPG, PNG or WebP · put them in reading order</small>
+          <input type="file" accept="image/*" multiple hidden id="file-{{ idx }}">
+        </div>
+        <div class="photo-tips">Tips: dark pen on plain paper · good light, no shadows · box your final answer · one question per photo.</div>
+        <div class="preview-grid" id="prev-{{ idx }}"></div>
+        <div class="upload-actions" style="margin-top:.8rem">
+          <button type="button" class="btn-analyze" id="go-{{ idx }}" disabled>Analyze my solution</button>
+          <button type="button" class="btn-cancel" onclick="closeUpload({{ idx }})">Cancel</button>
+        </div>
+        <div class="upload-job" id="job-{{ idx }}" style="display:none">
+          <div class="progress-bar"><i id="jbar-{{ idx }}"></i></div>
+          <div class="loading-stages" id="jstages-{{ idx }}"></div>
+          <div class="fine">⏱ <span id="jtimer-{{ idx }}">0s</span></div>
+        </div>
+        <div class="upload-status" id="upload-status-{{ idx }}"></div>
+      </div>
+    </div>
+  {% else %}
+    <p class="empty">No questions captured.</p>
+  {% endfor %}
+  </section>
+
+  <div class="action-bar slide-up">
+    <a href="/home" class="button secondary">← Generate more</a>
+    <a href="/character-profile" class="button secondary" style="margin-left:.5rem">🧬 My profile</a>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+<script>
+  const Q = (i) => document.getElementById('upload-panel-' + i);
+  window.addEventListener('load', () => typeset());
+
+  /* ── hint ladder (built from the verified solution notes; costs nothing) ── */
+  document.querySelectorAll('[data-hint]').forEach(btn => btn.addEventListener('click', async () => {
+    const i = btn.dataset.hint, lvl = (+btn.dataset.level) + 1;
+    const fd = new FormData(); fd.append('question', Q(i).dataset.question); fd.append('level', lvl);
+    const r = await fetch('/hint', { method: 'POST', body: fd }); const d = await r.json();
+    if (!r.ok) return toast(d.error || 'Hint unavailable');
+    const box = document.createElement('div'); box.className = 'hint-box';
+    box.innerHTML = '<strong>Hint ' + d.level + (d.total ? '/' + d.total : '') + ':</strong> ' + escapeHtml(d.hint);
+    document.getElementById('hints-' + i).appendChild(box); typeset(box);
+    btn.dataset.level = d.level || lvl;
+    if (d.last) { btn.disabled = true; btn.textContent = '💡 No more hints'; } else btn.textContent = '💡 Next hint';
+  }));
+
+  /* ── instant typed-answer check ── */
+  const tries = {};
+  document.querySelectorAll('[data-check]').forEach(btn => {
+    const i = btn.dataset.check, input = btn.parentElement.querySelector('input'), msg = document.getElementById('qcmsg-' + i);
+    const go = async () => {
+      if (!input.value.trim()) return;
+      tries[i] = (tries[i] || 0) + 1;
+      const fd = new FormData(); fd.append('question', Q(i).dataset.question); fd.append('answer', input.value);
+      if (tries[i] >= 3) fd.append('reveal', '1');
+      btn.disabled = true;
+      try {
+        const r = await fetch('/quick-check', { method: 'POST', body: fd }); const d = await r.json();
+        input.classList.remove('good', 'bad');
+        if (!r.ok || !d.ok) { msg.className = 'qc-msg meh'; msg.textContent = d.error || 'Could not check this one.'; }
+        else if (d.correct === true) { input.classList.add('good'); msg.className = 'qc-msg good';
+          msg.textContent = '✓ Matches the verified answer' + (d.confidence === 'medium' ? ' (medium confidence)' : '') + '. Upload your working if you want a review of the method too.'; }
+        else if (d.correct === false) { input.classList.add('bad'); msg.className = 'qc-msg bad';
+          msg.innerHTML = '✗ Not matching. ' + (d.reference_answer ? 'Verified answer: <strong>' + escapeHtml(d.reference_answer) + '</strong>. ' : (tries[i] < 3 ? 'Have another go — or take a hint. ' : '')) + 'Upload your working to find exactly where it diverged.'; if (d.reference_answer) typeset(msg); }
+        else { msg.className = 'qc-msg meh'; msg.textContent = "Couldn't tell if that's the same — try a simpler form (e.g. 2.5, or sqrt(2)/2), or upload your working."; }
+      } finally { btn.disabled = false; }
+    };
+    btn.addEventListener('click', go); input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  });
+
+  /* ── upload: drag-drop / camera, reorder, compress, live job progress ── */
+  const files = {};
+  function openUpload(i) { Q(i).style.display = 'block'; initDrop(i); Q(i).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  function closeUpload(i) { Q(i).style.display = 'none'; }
+  function initDrop(i) {
+    const dz = document.getElementById('dz-' + i), inp = document.getElementById('file-' + i);
+    if (dz._init) return; dz._init = true; files[i] = [];
+    dz.onclick = () => inp.click();
+    dz.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') inp.click(); };
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => addFiles(i, e.dataTransfer.files));
+    inp.onchange = () => { addFiles(i, inp.files); inp.value = ''; };
+    document.getElementById('go-' + i).onclick = () => submit(i);
+    document.addEventListener('paste', e => { if (Q(i).style.display !== 'none' && e.clipboardData.files.length) addFiles(i, e.clipboardData.files); });
+  }
+  function addFiles(i, list) {
+    Array.from(list).filter(f => f.type.startsWith('image/')).forEach(f => { if (files[i].length < 6) files[i].push(f); });
+    renderPrev(i);
+  }
+  function renderPrev(i) {
+    const grid = document.getElementById('prev-' + i); grid.innerHTML = '';
+    files[i].forEach((f, k) => {
+      const d = document.createElement('div'); d.className = 'preview-thumb';
+      d.innerHTML = '<img alt="page ' + (k + 1) + '"><button class="x" title="Remove">×</button><div class="mv"><button title="Move earlier">←</button><span class="fine">p' + (k + 1) + '</span><button title="Move later">→</button></div>';
+      d.querySelector('img').src = URL.createObjectURL(f);
+      const [bx] = d.querySelectorAll('.x'); bx.onclick = () => { files[i].splice(k, 1); renderPrev(i); };
+      const mv = d.querySelectorAll('.mv button');
+      mv[0].onclick = () => { if (k > 0) { [files[i][k - 1], files[i][k]] = [files[i][k], files[i][k - 1]]; renderPrev(i); } };
+      mv[1].onclick = () => { if (k < files[i].length - 1) { [files[i][k + 1], files[i][k]] = [files[i][k], files[i][k + 1]]; renderPrev(i); } };
+      grid.appendChild(d);
+    });
+    document.getElementById('go-' + i).disabled = !files[i].length;
+  }
+  async function submit(i) {
+    const p = Q(i), status = document.getElementById('upload-status-' + i), btn = document.getElementById('go-' + i);
+    btn.disabled = true; status.textContent = '';
+    const fd = new FormData();
+    fd.append('question', p.dataset.question); fd.append('subject', p.dataset.subject);
+    fd.append('goal', p.dataset.goal); fd.append('topics', p.dataset.topics);
+    for (const f of files[i]) fd.append('images', await compressImage(f));
+    try {
+      const r = await fetch('/submit-solution', { method: 'POST', body: fd }); const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error || 'Upload failed');
+      document.getElementById('job-' + i).style.display = 'block';
+      watchJob(d.job_id, {
+        list: document.getElementById('jstages-' + i), bar: document.getElementById('jbar-' + i), timer: document.getElementById('jtimer-' + i),
+        onDone: (res) => { location.href = res.redirect || ('/analysis/' + res.weakness_id); },
+        onError: (m) => { status.innerHTML = '<span class="error-text">⚠ ' + escapeHtml(m) + '</span>'; btn.disabled = false; document.getElementById('job-' + i).style.display = 'none'; }
+      });
+    } catch (err) { status.innerHTML = '<span class="error-text">⚠ ' + escapeHtml(err.message) + '</span>'; btn.disabled = false; }
+  }
+</script>
+</body>
+</html>

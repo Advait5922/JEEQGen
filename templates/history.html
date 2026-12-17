@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Question History — JEEQGen</title>
+    <link rel="stylesheet" href="/static/style.css?v=7">
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [['\\(', '\\)']],
+          displayMath: [['$$', '$$']],
+          processEscapes: true,
+          processEnvironments: true
+        },
+        options: {
+          skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+        }
+      };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  </head>
+  <body>
+    <!-- animated background particles -->
+    <div class="bg-particles">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="container fade-in">
+      <header class="app-header">
+        <div class="header-row">
+          <h1><span class="logo-icon">🧠</span> JEEQGen <span class="badge">History</span></h1>
+          <div class="user-badge">👤 {{ username | display }}</div>
+        </div>
+        <p class="tagline">All previously generated questions for <strong>{{ username | display }}</strong></p>
+      </header>
+
+      <!-- Stats summary -->
+      <section class="history-stats slide-up">
+        <div class="stat-pill">
+          <span class="stat-number">{{ total }}</span>
+          <span class="stat-label">Total Questions</span>
+        </div>
+        {% for category, count in stats.items() %}
+          <div class="stat-pill">
+            <span class="stat-number">{{ count }}</span>
+            <span class="stat-label">{{ category }}</span>
+          </div>
+        {% endfor %}
+      </section>
+
+      <!-- Filter bar -->
+      {% if questions %}
+        <div class="filter-bar slide-up" style="animation-delay:.1s">
+          <label for="filterGoal">Filter:</label>
+          <select id="filterGoal" onchange="applyFilter()">
+            <option value="all">All</option>
+            <option value="JEE Mains">JEE Mains</option>
+            <option value="JEE Advanced">JEE Advanced</option>
+            <option value="IPhO">IPhO</option>
+          </select>
+          <select id="filterSubject" onchange="applyFilter()">
+            <option value="all">All Subjects</option>
+            <option value="Physics">Physics</option>
+            <option value="Chemistry">Chemistry</option>
+            <option value="Maths">Maths</option>
+          </select>
+          <div class="filter-spacer"></div>
+          <label class="select-all-label">
+            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+            <span>Select All</span>
+          </label>
+          <button type="button" id="deleteBtn" class="btn-delete" style="display:none" onclick="confirmDelete()">
+            🗑 Delete Selected (<span id="deleteCount">0</span>)
+          </button>
+        </div>
+      {% endif %}
+
+      <!-- Standalone delete form: question checkboxes link to it via form="deleteForm" -->
+      <form id="deleteForm" action="/delete-questions" method="post" style="display:none"></form>
+
+      <!-- Question list -->
+      <section class="questions-section">
+        {% if questions %}
+          {% for q in questions %}
+            <div class="question-card slide-up history-item"
+                 data-goal="{{ q.goal }}" data-subject="{{ q.subject }}"
+                 data-id="{{ q.id }}"
+                 style="animation-delay:{{ loop.index0 * 0.04 }}s">
+              <div class="qcard-top">
+                <label class="q-checkbox">
+                  <input type="checkbox" name="question_ids" value="{{ q.id }}" form="deleteForm" onchange="updateDeleteBtn()">
+                </label>
+                <span class="q-number">{{ loop.index }}</span>
+                <div class="q-text">{{ q.question_text | replace('\n', '<br>') | safe }}</div>
+              </div>
+              <div class="qcard-meta">
+                <span class="meta-tag goal-tag">{{ q.goal }}</span>
+                <span class="meta-tag subject-tag">{{ q.subject }}</span>
+                <span class="meta-tag date-tag">{{ q.created_at[:10] }}</span>
+              </div>
+
+              <!-- Action buttons (mirror the Result page) -->
+              <div class="qcard-actions">
+                <form class="solve-form" action="/solve" method="post">
+                  <input type="hidden" name="question" value="{{ q.question_text | e }}">
+                  <input type="hidden" name="subject" value="{{ q.subject }}">
+                  <input type="hidden" name="goal" value="{{ q.goal }}">
+                  <button type="submit" class="btn-solve" onclick="this.textContent='Solving…'; this.disabled=true; this.form.submit();">🧮 Solve</button>
+                </form>
+                <button type="button" class="btn-submit-sol" onclick="openUpload({{ q.id }})">📤 Submit Solution</button>
+                {% set wid = question_weakness_map.get(q.id) if question_weakness_map else None %}
+                <a href="{% if wid %}/analysis/{{ wid }}{% else %}#{% endif %}"
+                   class="btn-view-analysis-inline"
+                   id="view-analysis-btn-{{ q.id }}"
+                   style="{% if not wid %}display:none{% endif %}">📊 View Analysis</a>
+              </div>
+
+              <!-- Inline upload area (hidden until Submit Solution clicked) -->
+              <div class="upload-panel" id="upload-panel-{{ q.id }}" style="display:none">
+                <form class="upload-form"
+                      data-qidx="{{ q.id }}"
+                      data-question="{{ q.question_text | e }}"
+                      data-subject="{{ q.subject }}"
+                      data-goal="{{ q.goal }}"
+                      data-topics=""
+                      onsubmit="return uploadSolution(event)">
+                  <label class="file-drop">
+                    <input type="file" name="images" accept="image/*" multiple required onchange="previewFiles(this, {{ q.id }})">
+                    <span class="file-drop-text">📷 Click to choose one or more images of your handwritten solution<br><small>(Multi-page solutions supported — select all pages at once)</small></span>
+                  </label>
+                  <div class="file-preview" id="file-preview-{{ q.id }}"></div>
+                  <div class="upload-actions">
+                    <button type="submit" class="btn-analyze">Analyze Solution</button>
+                    <button type="button" class="btn-cancel" onclick="closeUpload({{ q.id }})">Cancel</button>
+                  </div>
+                  <div class="upload-status" id="upload-status-{{ q.id }}"></div>
+                </form>
+              </div>
+
+              <!-- Result area populated after upload -->
+              <div class="analysis-result" id="analysis-result-{{ q.id }}" style="display:none"></div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="empty slide-up">No questions generated yet. <a href="/home">Start generating!</a></p>
+        {% endif %}
+      </section>
+
+      <div class="action-bar slide-up" style="animation-delay:.3s">
+        <a href="/home" class="button primary">⚡ Generate More</a>
+        <a href="/" class="button secondary" style="margin-left:.5rem">Switch User</a>
+      </div>
+    </div>
+
+    <script>
+      function applyFilter() {
+        const goal = document.getElementById('filterGoal').value;
+        const subject = document.getElementById('filterSubject').value;
+        document.querySelectorAll('.history-item').forEach(card => {
+          const matchGoal = goal === 'all' || card.dataset.goal === goal;
+          const matchSubject = subject === 'all' || card.dataset.subject === subject;
+          card.style.display = (matchGoal && matchSubject) ? '' : 'none';
+        });
+        // Uncheck hidden items & refresh count
+        document.querySelectorAll('.history-item[style*="display: none"] input[type=checkbox]').forEach(cb => cb.checked = false);
+        updateDeleteBtn();
+      }
+
+      function getVisibleCheckboxes() {
+        return [...document.querySelectorAll('.history-item')]
+          .filter(c => c.style.display !== 'none')
+          .map(c => c.querySelector('input[type=checkbox]'));
+      }
+
+      function toggleSelectAll() {
+        const checked = document.getElementById('selectAll').checked;
+        getVisibleCheckboxes().forEach(cb => cb.checked = checked);
+        updateDeleteBtn();
+      }
+
+      function updateDeleteBtn() {
+        const checked = document.querySelectorAll('input[name="question_ids"]:checked');
+        const btn = document.getElementById('deleteBtn');
+        const count = document.getElementById('deleteCount');
+        if (btn) {
+          btn.style.display = checked.length > 0 ? 'inline-flex' : 'none';
+          count.textContent = checked.length;
+        }
+        // Sync select-all state
+        const visible = getVisibleCheckboxes();
+        const allSel = document.getElementById('selectAll');
+        if (allSel && visible.length > 0) {
+          allSel.checked = visible.every(cb => cb.checked);
+        }
+      }
+
+      function confirmDelete() {
+        const count = document.querySelectorAll('input[name="question_ids"]:checked').length;
+        if (count && confirm('Delete ' + count + ' question(s)? This cannot be undone.')) {
+          document.getElementById('deleteForm').submit();
+        }
+      }
+
+      // ---- Submit-Solution flow (mirrors result.html) ------------------
+      function openUpload(idx) {
+        document.getElementById('upload-panel-' + idx).style.display = 'block';
+      }
+      function closeUpload(idx) {
+        document.getElementById('upload-panel-' + idx).style.display = 'none';
+        const status = document.getElementById('upload-status-' + idx);
+        if (status) status.textContent = '';
+      }
+      function previewFiles(input, idx) {
+        const preview = document.getElementById('file-preview-' + idx);
+        preview.innerHTML = '';
+        if (!input.files || !input.files.length) return;
+        const grid = document.createElement('div');
+        grid.className = 'preview-grid';
+        Array.from(input.files).forEach((file, i) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'preview-thumb';
+            wrap.innerHTML = '<img src="' + e.target.result + '" alt="page ' + (i+1) + '"><span class="thumb-label">Page ' + (i+1) + '</span>';
+            grid.appendChild(wrap);
+          };
+          reader.readAsDataURL(file);
+        });
+        preview.appendChild(grid);
+      }
+      async function uploadSolution(ev) {
+        ev.preventDefault();
+        const form = ev.target;
+        const idx = form.dataset.qidx;
+        const fileInput = form.querySelector('input[type=file]');
+        if (!fileInput.files || !fileInput.files.length) return false;
+
+        const status = document.getElementById('upload-status-' + idx);
+        const submitBtn = form.querySelector('button[type=submit]');
+        submitBtn.disabled = true;
+        const n = fileInput.files.length;
+        status.innerHTML = '<span class="spinner-mini"></span> Analyzing ' + n + ' page' + (n === 1 ? '' : 's') + ' with vision AI…';
+
+        const fd = new FormData();
+        fd.append('question', form.dataset.question);
+        fd.append('subject', form.dataset.subject);
+        fd.append('goal', form.dataset.goal);
+        fd.append('topics', form.dataset.topics || '');
+        Array.from(fileInput.files).forEach(f => fd.append('images', f));
+
+        try {
+          const res = await fetch('/submit-solution', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok || data.error) throw new Error(data.error || 'Upload failed');
+
+          document.getElementById('upload-panel-' + idx).style.display = 'none';
+          const verdictClass = 'verdict-' + (data.verdict || 'incorrect');
+          const resultBox = document.getElementById('analysis-result-' + idx);
+          resultBox.style.display = 'block';
+          resultBox.innerHTML =
+            '<div class="analysis-summary ' + verdictClass + '">' +
+              '<div class="verdict-badge">' + (data.verdict || 'reviewed').replace('_', ' ') + '</div>' +
+              '<div class="summary-text">' + (data.summary || '') + '</div>' +
+              '<a href="/analysis/' + data.weakness_id + '" class="btn-view-analysis">📊 View Full Analysis</a>' +
+            '</div>';
+
+          const inlineBtn = document.getElementById('view-analysis-btn-' + idx);
+          if (inlineBtn) {
+            inlineBtn.href = '/analysis/' + data.weakness_id;
+            inlineBtn.style.display = 'inline-block';
+          }
+        } catch (err) {
+          status.innerHTML = '<span class="error-text">⚠ ' + err.message + '</span>';
+          submitBtn.disabled = false;
+        }
+        return false;
+      }
+    </script>
+  </body>
+</html>

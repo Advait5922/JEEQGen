@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} — JEEQGen</title><link rel="stylesheet" href="/static/style.css?v=7"></head>
+<body>
+<div class="bg-particles"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="container fade-in"><div class="progress-wrap">
+  <div class="orbit-spinner"><div class="orbit"></div><div class="orbit"></div><div class="orbit"></div></div>
+  <h2 class="loading-title">{{ title }}<span class="loading-dots"></span></h2>
+  <p class="loading-sub">{{ sub }}</p>
+  <div class="progress-bar"><i id="bar"></i></div>
+  <div class="loading-stages" id="stages"></div>
+  <div class="timer-display"><span class="timer-icon">⏱</span><span id="timer">0s</span></div>
+  <div id="err" class="err-card" style="display:none"></div>
+</div></div>
+<script src="/static/app.js"></script>
+<script>
+  watchJob({{ job_id | tojson }}, {
+    list: document.getElementById('stages'), bar: document.getElementById('bar'), timer: document.getElementById('timer'),
+    onDone: (r) => { location.href = (r && r.redirect) || '/last-questions'; },
+    onError: (m) => { const e = document.getElementById('err'); e.style.display = 'block';
+      e.innerHTML = '<strong>We couldn\'t finish that.</strong><br>' + escapeHtml(m) + '<br><br><a class="button primary" href="/home">← Try again</a>'; }
+  });
+</script></body></html>
