@@ -13,7 +13,7 @@ re-solve - and a student is always graded against an answer that was checked.
 
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
+from config.llm import ContextPool as ThreadPoolExecutor
 from typing import Dict, List
 
 from config.llm import chat, LLM_REASONING

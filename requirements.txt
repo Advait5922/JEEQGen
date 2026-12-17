@@ -8,3 +8,4 @@ openai>=1.40
 langgraph
 sympy
 pillow
+huggingface_hub

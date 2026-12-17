@@ -13,6 +13,9 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 os.chdir(SRC)
 
+from web.backup import restore            # noqa: E402  bring back profiles + usage history before the DB opens
+restore(os.environ["JEEQGEN_DATA_DIR"])
+
 os.environ["GRADIO_SSR_MODE"] = "false"   # Gradio's Node SSR server would otherwise grab port 7860
 import gradio as gr                     # noqa: E402
 import uvicorn                          # noqa: E402

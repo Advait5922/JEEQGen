@@ -88,6 +88,24 @@ templates.env.filters["display"] = _display
 
 COOKIE = "jeeqgen_session"
 
+# ── usage metering + Maruti (owner's monitor) ───────────────────────────────
+from web import metering, backup                      # noqa: E402
+from web.maruti import router as maruti_router        # noqa: E402
+
+metering.init()
+backup.start(DATA_DIR)
+app.include_router(maruti_router)
+
+
+def _user_from_scope(scope) -> str:
+    from http.cookies import SimpleCookie
+    raw = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"cookie"), "")
+    morsel = SimpleCookie(raw).get(COOKIE)
+    return (unsign(morsel.value) or "") if morsel else ""
+
+
+app.add_middleware(metering.UsageContextMiddleware, user_from_scope=_user_from_scope)
+
 
 def _get_username(request: Request) -> str | None:
     tok = request.cookies.get(COOKIE)
@@ -535,7 +553,7 @@ def _run_submission(job, username, question, subject, goal, topics_list, image_p
     workflow = get_question_workflow(question)
 
     # run reference lookup/generation in parallel with the (slow) handwriting read
-    from concurrent.futures import ThreadPoolExecutor
+    from config.llm import ContextPool as ThreadPoolExecutor
     from agents.grader import transcribe_images
     with ThreadPoolExecutor(max_workers=2) as ex:
         f_ref = ex.submit(_ensure_reference, question, subject, goal, workflow)

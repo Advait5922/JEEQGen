@@ -13,7 +13,7 @@ generate_reference_solution(question, subject, goal, solution_workflow) → dict
 
 import os
 
-from concurrent.futures import ThreadPoolExecutor
+from config.llm import ContextPool as ThreadPoolExecutor
 from typing import Dict, List, Optional
 
 from config.llm import chat, LLM_REASONING

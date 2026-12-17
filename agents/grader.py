@@ -17,7 +17,7 @@ Design rules that make the verdict trustworthy:
 
 import base64
 import re
-from concurrent.futures import ThreadPoolExecutor
+from config.llm import ContextPool as ThreadPoolExecutor
 from difflib import SequenceMatcher
 from typing import Dict, List, Optional
 

@@ -17,11 +17,14 @@ gpt-5 temperature handling, lenient JSON parsing and a daily call budget so a
 public deployment cannot silently burn through an API quota.
 """
 
+import contextvars
 import json
 import os
 import re
+import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from openai import OpenAI
@@ -178,6 +181,52 @@ def parse_json_lenient(raw: str):
 _NO_TEMPERATURE = re.compile(r"^(o1|o3|o4|gpt-5)", re.IGNORECASE)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Usage metering hooks (filled in by web.metering; harmless no-ops otherwise)
+# ─────────────────────────────────────────────────────────────────────────────
+
+USAGE_CTX: contextvars.ContextVar = contextvars.ContextVar("jeeqgen_usage_ctx", default={})
+USAGE_HOOKS: list = []        # fn(event: dict) called after every model call, success or failure
+LIMIT_GUARDS: list = []       # fn(ctx: dict) -> None, raises BudgetExceeded to block a call
+
+_STAGE_NAMES = {
+    "transcribe_images": "Read handwriting", "judge_transcript": "Compare steps", "_verify_one": "Double-check error",
+    "_solve_once": "Answer key solve", "generate_question_workflow": "Question workflow", "_rubric": "Question QC",
+    "question_generator": "Write questions", "validator": "Polish questions", "latex_renderer": "LaTeX format",
+    "scorer": "Repair question", "solve_question": "Worked solution", "check_typed_answer": "Typed-answer check",
+}
+
+
+def _caller_stage() -> str:
+    """Name the pipeline stage from the function that called chat() (no call-site changes needed)."""
+    f = sys._getframe(2)
+    for _ in range(4):
+        if f is None:
+            break
+        fn, mod = f.f_code.co_name, f.f_globals.get("__name__", "").rsplit(".", 1)[-1]
+        if fn in _STAGE_NAMES:
+            return _STAGE_NAMES[fn]
+        if mod in _STAGE_NAMES:
+            return _STAGE_NAMES[mod]
+        f = f.f_back
+    return "Other"
+
+
+class ContextPool(ThreadPoolExecutor):
+    """ThreadPoolExecutor that carries the caller's contextvars (who/what is being metered) into workers."""
+    def submit(self, fn, /, *args, **kwargs):
+        ctx = contextvars.copy_context()
+        return super().submit(ctx.run, fn, *args, **kwargs)
+
+
+def _emit(ev: dict):
+    for h in USAGE_HOOKS:
+        try:
+            h(ev)
+        except Exception as exc:                  # metering must never break a student's request
+            print(f"[metering] hook failed: {exc}", flush=True)
+
+
 def chat(
     messages: list,
     *,
@@ -205,16 +254,30 @@ def chat(
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
+    ctx = dict(USAGE_CTX.get() or {})
+    ctx["stage"] = extra.pop("stage", None) or _caller_stage()
+    kwargs.pop("stage", None)
     last: Exception | None = None
     for attempt in range(max_retries):
         _spend_budget()
+        for g in LIMIT_GUARDS:
+            g(ctx)
+        t0 = time.time()
         try:
             resp = client.chat.completions.create(**kwargs)
             u = getattr(resp, "usage", None)
-            if u is not None:
-                with _budget_lock:
-                    t = USAGE.setdefault(f"{prov}:{model}", [0, 0, 0])
-                    t[0] += 1; t[1] += u.prompt_tokens or 0; t[2] += u.completion_tokens or 0
+            pt = getattr(u, "prompt_tokens", 0) or 0
+            ct = getattr(u, "completion_tokens", 0) or 0
+            det = getattr(u, "prompt_tokens_details", None)
+            cached = getattr(det, "cached_tokens", 0) or 0
+            cdet = getattr(u, "completion_tokens_details", None)
+            reasoning = getattr(cdet, "reasoning_tokens", 0) or 0
+            with _budget_lock:
+                t = USAGE.setdefault(f"{prov}:{model}", [0, 0, 0])
+                t[0] += 1; t[1] += pt; t[2] += ct
+            _emit({**ctx, "provider": prov, "model": model, "prompt_tokens": pt, "cached_tokens": cached,
+                   "completion_tokens": ct, "reasoning_tokens": reasoning, "ok": True, "error": "",
+                   "latency_ms": int((time.time() - t0) * 1000), "attempt": attempt + 1})
             text = (resp.choices[0].message.content or "").strip()
             if json_mode:
                 return parse_json_lenient(text)
@@ -224,6 +287,12 @@ def chat(
         except Exception as exc:          # network / 429 / bad JSON
             last = exc
             msg = str(exc).lower()
+            if not isinstance(exc, ValueError):           # ValueError = our JSON parse; the call itself was metered
+                _emit({**ctx, "provider": prov, "model": model, "prompt_tokens": 0, "cached_tokens": 0,
+                       "completion_tokens": 0, "reasoning_tokens": 0, "ok": False, "error": str(exc)[:300],
+                       "latency_ms": int((time.time() - t0) * 1000), "attempt": attempt + 1})
+            if "insufficient_quota" in msg or "no credits remaining" in msg or "exceeded your current quota" in msg:
+                break                                     # retrying cannot help: the account is out of credit
             if json_mode and "response_format" in msg and "response_format" in kwargs:
                 kwargs.pop("response_format", None)      # provider/model without JSON mode
                 continue

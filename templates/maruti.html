@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#090b12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Maruti">
+<link rel="manifest" href="/maruti/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/maruti/apple-touch-icon.png">
+<link rel="icon" href="/static/maruti/icon-192.png">
+<title>Maruti · JEEQGen monitor</title>
+<style>
+:root{
+  --bg:#090b12;--surface:#151a24;--surface2:#1b2130;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --ink:#eef1f7;--ink2:#9aa3b5;--ink3:#6c7488;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;
+  --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;--goodtx:#53c556;
+  --grid:#2a3140;--axis:#474f60;
+  --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior-y:contain}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+/* ── aurora background ── */
+.aurora{position:fixed;inset:-20vmax;z-index:0;pointer-events:none;filter:blur(70px) saturate(130%);opacity:.55}
+.aurora i{position:absolute;width:55vmax;height:55vmax;border-radius:50%;mix-blend-mode:screen;animation:drift 26s var(--ease) infinite alternate}
+.aurora i:nth-child(1){background:radial-gradient(circle,#3b5bff 0,transparent 60%);left:5%;top:0}
+.aurora i:nth-child(2){background:radial-gradient(circle,#7b3fe4 0,transparent 60%);right:0;top:20%;animation-duration:31s;animation-delay:-8s}
+.aurora i:nth-child(3){background:radial-gradient(circle,#00a888 0,transparent 62%);left:25%;bottom:-10%;animation-duration:37s;animation-delay:-15s;opacity:.6}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(8vmax,6vmax) scale(1.15)}100%{transform:translate(-6vmax,10vmax) scale(.92)}}
+.grain{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+/* ── layout ── */
+.app{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:calc(14px + var(--safe-t)) 16px calc(96px + var(--safe-b))}
+header.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.02em}
+.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 6px 20px rgba(80,100,255,.45)}
+.brand small{display:block;font-size:11.5px;font-weight:500;color:var(--ink2);letter-spacing:0}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;cursor:pointer;transition:background .2s}
+.status:hover{background:rgba(255,255,255,.09)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ink3);position:relative}
+.dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid currentColor;opacity:0;color:inherit}
+.dot.live{background:var(--good);color:var(--good)}.dot.live::after{animation:ping 1.8s var(--ease) infinite}
+.dot.bad{background:var(--crit);color:var(--crit)}.dot.bad::after{animation:ping 1.1s var(--ease) infinite}
+.dot.warn{background:var(--warn);color:var(--warn)}
+@keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+nav.tabs{display:flex;gap:6px;margin:0 0 16px;padding:5px;border-radius:16px;background:rgba(21,26,36,.7);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);position:relative}
+nav.tabs button{flex:1;border:0;background:none;padding:10px 6px;border-radius:12px;cursor:pointer;color:var(--ink2);font-weight:600;font-size:14px;position:relative;z-index:1;transition:color .25s;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:#fff}
+nav.tabs .pill{position:absolute;top:5px;bottom:5px;border-radius:12px;background:linear-gradient(135deg,#3d5afe,#7b3fe4);box-shadow:0 8px 24px rgba(91,80,255,.35);transition:left .45s var(--ease),width .45s var(--ease);z-index:0}
+@media (max-width:760px){
+  nav.tabs{position:fixed;left:10px;right:10px;bottom:calc(10px + var(--safe-b));margin:0;z-index:20;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  nav.tabs button{font-size:11px;padding:8px 2px}
+}
+@media (min-width:761px){nav.tabs button{flex-direction:row;gap:8px}}
+.view{display:none}.view.on{display:block;animation:viewIn .5s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:1fr}}
+@media (max-width:760px){.g2{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,rgba(27,33,48,.82),rgba(21,26,36,.82));border:1px solid var(--line);border-radius:var(--r);padding:16px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);position:relative;overflow:hidden;
+  opacity:0;transform:translateY(16px);animation:rise .6s var(--ease) forwards;animation-delay:calc(var(--i,0) * 60ms)}
+@keyframes rise{to{opacity:1;transform:none}}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,rgba(255,255,255,.18),transparent 40%,transparent 70%,rgba(123,63,228,.35));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.tile .v{font-size:26px;font-weight:750;letter-spacing:-.02em}
+.tile .s{font-size:12.5px;color:var(--ink2);margin-top:2px}
+.hero{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px}
+@media (max-width:900px){.hero{grid-template-columns:1fr 1fr}.hero .big{grid-column:1/-1}}
+.big .v{font-size:52px;line-height:1.05;font-weight:800;letter-spacing:-.035em;background:linear-gradient(90deg,#fff,#c9d4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big .inr{font-size:18px;color:var(--ink2);margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.chip.good{color:var(--goodtx);border-color:rgba(10,172,35,.4)}.chip.bad{color:#ff8a8a;border-color:rgba(220,60,61,.5)}.chip.warn{color:var(--warn);border-color:rgba(251,179,21,.4)}
+/* gauge */
+.gauge{display:flex;align-items:center;gap:14px}
+.gauge svg{width:92px;height:92px;flex:none;transform:rotate(-90deg)}
+.gauge .trk{stroke:rgba(255,255,255,.08)}
+.gauge .val{transition:stroke-dashoffset 1.3s var(--ease),stroke .4s}
+.gauge .lbl{min-width:0}
+.gauge .lbl span{display:block}
+@media (max-width:900px){.gauge{flex-direction:column;align-items:flex-start;gap:8px}.gauge svg{width:78px;height:78px}}
+.gauge .lbl b{display:block;font-size:20px;font-weight:750}
+.gauge .lbl span{font-size:12.5px;color:var(--ink2)}
+/* feed */
+.feed{display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding-right:2px;scrollbar-width:thin}
+.ev{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line);animation:evIn .7s var(--ease)}
+.ev.new{animation:evIn .7s var(--ease),flash 1.6s ease}
+@keyframes evIn{from{opacity:0;transform:translateX(-18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes flash{0%{box-shadow:0 0 0 0 rgba(51,140,237,.0);background:rgba(51,140,237,.18)}100%{background:rgba(255,255,255,.035)}}
+.ev .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:16px;grid-row:span 2}
+.ev .t{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .m{font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .c{text-align:right;font-weight:700;font-size:14px}.ev .l{text-align:right;font-size:12px;color:var(--ink3)}
+.ev.err{border-color:rgba(220,60,61,.4)}
+.empty{color:var(--ink3);text-align:center;padding:30px 10px;font-size:14px}
+/* bars */
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;font-size:13.5px;cursor:default}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:12px;border-radius:6px;background:rgba(255,255,255,.05);overflow:hidden}
+.bar .fl{display:block;height:100%;border-radius:0 4px 4px 0;width:0;transition:width 1.1s var(--ease)}
+.bar .vv{font-weight:650;min-width:64px;text-align:right}
+.bar:hover .fl{filter:brightness(1.2)}
+/* column chart */
+.cols{position:relative;height:190px;margin-top:6px}
+.cols svg{width:100%;height:100%;overflow:visible}
+.cols rect.c{transition:height .9s var(--ease),y .9s var(--ease);cursor:pointer}
+.cols rect.c:hover{filter:brightness(1.3)}
+.tip{position:fixed;z-index:50;pointer-events:none;padding:8px 10px;border-radius:10px;background:#0e121b;border:1px solid var(--line2);font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;white-space:nowrap}
+.tip.on{opacity:1;transform:none}
+.tip b{display:block;font-size:13.5px}
+/* forms */
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row label{font-weight:600}.row .hint{font-size:12.5px;color:var(--ink2);font-weight:400;display:block}
+.in{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.25);border:1px solid var(--line2);border-radius:12px;padding:0 10px;min-width:130px}
+.in span{color:var(--ink3)}
+.in input{width:100%;background:none;border:0;color:var(--ink);padding:10px 0;font:inherit;font-variant-numeric:tabular-nums;outline:none}
+.in:focus-within{border-color:#5b6cff;box-shadow:0 0 0 3px rgba(91,108,255,.25)}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#3d5afe,#7b3fe4);color:#fff;box-shadow:0 8px 22px rgba(91,80,255,.35);transition:transform .15s,box-shadow .2s;position:relative;overflow:hidden}
+.btn:active{transform:scale(.96)}.btn.ghost{background:rgba(255,255,255,.06);box-shadow:none;border:1px solid var(--line2)}
+.btn.danger{background:linear-gradient(135deg,#dc3c3d,#a32020)}
+.btn .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.sw{position:relative;width:56px;height:32px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.12);transition:background .3s;cursor:pointer}
+.sw i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .35s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sw input:checked+i{background:var(--crit)}.sw input:checked+i::after{transform:translateX(24px)}
+table.pr{width:100%;border-collapse:collapse;font-size:13.5px}
+table.pr th{color:var(--ink2);font-weight:600;text-align:left;padding:6px 4px;font-size:12px}
+table.pr td{padding:5px 4px}
+table.pr input{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line2);border-radius:9px;color:var(--ink);padding:7px 8px;font:inherit;font-variant-numeric:tabular-nums}
+.drain{height:14px;border-radius:8px;background:rgba(255,255,255,.06);overflow:hidden;margin:10px 0 6px}
+.drain i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#00a888,#338ced);transition:width 1.4s var(--ease);position:relative}
+.drain i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:shine 2.4s linear infinite}
+@keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.note{font-size:12.5px;color:var(--ink2);line-height:1.5}
+.toast{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translate(-50%,30px);opacity:0;z-index:60;background:#111725;border:1px solid var(--line2);padding:11px 16px;border-radius:14px;font-weight:600;font-size:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);transition:all .45s var(--ease)}
+.toast.on{transform:translate(-50%,0);opacity:1}
+.spark{height:46px;margin-top:8px}.spark svg{width:100%;height:100%}
+.spark path.ln{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ptr{opacity:0;position:fixed;top:calc(8px + var(--safe-t));left:50%;transform:translate(-50%,-60px);z-index:40;width:40px;height:40px;border-radius:50%;background:#151a24;border:1px solid var(--line2);display:grid;place-items:center;transition:transform .2s}
+.ptr svg{width:20px;height:20px;stroke:#9fb0ff;fill:none;stroke-width:2.2}
+.ptr.on{opacity:1}.ptr.spin svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.skel{background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:200% 100%;animation:sk 1.3s infinite;border-radius:8px;color:transparent!important}
+@keyframes sk{to{background-position:-200% 0}}
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;position:relative;z-index:2;padding:20px}
+.lcard{width:min(400px,100%);text-align:center;padding:34px 26px;opacity:1;transform:none;animation:popIn .8s var(--ease)}
+@keyframes popIn{from{opacity:0;transform:scale(.9) translateY(20px)}to{opacity:1;transform:none}}
+.orbit{width:120px;height:120px;margin:0 auto 18px;position:relative}
+.orbit img{width:84px;height:84px;border-radius:24px;position:absolute;left:18px;top:18px;box-shadow:0 14px 44px rgba(91,80,255,.55);animation:float 4s ease-in-out infinite}
+.orbit::before,.orbit::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px dashed rgba(160,170,255,.35);animation:spin 14s linear infinite}
+.orbit::after{inset:-14px;border-style:solid;border-color:rgba(0,168,136,.25) transparent rgba(123,63,228,.35) transparent;animation-duration:7s;animation-direction:reverse}
+@keyframes float{50%{transform:translateY(-6px)}}
+.lcard h1{margin:0 0 4px;font-size:30px;letter-spacing:-.03em}
+.lcard p{margin:0 0 20px;color:var(--ink2)}
+.shake{animation:shake .5s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.card{opacity:1;transform:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+details.tbl summary{cursor:pointer;color:var(--ink2);font-size:12.5px;margin-top:8px}
+details.tbl table{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:6px}
+details.tbl td,details.tbl th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:right}
+details.tbl td:first-child,details.tbl th:first-child{text-align:left}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></div>
+
+<!-- ───────── login ───────── -->
+<section class="login" id="login" hidden>
+  <form class="card lcard" id="loginForm" autocomplete="off">
+    <div class="orbit"><img src="/static/maruti/icon-192.png" alt=""></div>
+    <h1>Maruti</h1>
+    <p>Owner's monitor for JEEQGen</p>
+    <div class="in" style="margin-bottom:12px"><span>🔑</span><input id="key" type="password" placeholder="Admin key" autocomplete="current-password" required></div>
+    <button class="btn" style="width:100%" type="submit">Unlock</button>
+    <p class="note" id="lerr" style="margin-top:12px;min-height:18px"></p>
+  </form>
+</section>
+
+<!-- ───────── app ───────── -->
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><img src="/static/maruti/icon-192.png" alt=""><div>Maruti<small>JEEQGen · <span id="upd">connecting…</span></small></div></div>
+    <button class="status" id="credBtn" title="Check OpenAI credit now"><span class="dot" id="credDot"></span><span id="credTxt">Credit: checking</span></button>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <span class="pill" id="pill"></span>
+    <button data-v="live" class="on"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Live</button>
+    <button data-v="money"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6M12 6v2m0 9v1.5"/></svg>Money</button>
+    <button data-v="mix"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>Breakdown</button>
+    <button data-v="limits"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>Limits</button>
+    <button data-v="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </nav>
+
+  <!-- LIVE -->
+  <section class="view on" id="v-live">
+    <div class="hero">
+      <div class="card tile big" style="--i:0">
+        <h3>Spent today <span class="sp"></span><span class="chip" id="todayCalls">0 calls</span></h3>
+        <div class="v num" id="todayUsd">$0.00</div>
+        <div class="inr num" id="todayInr">₹0.00</div>
+        <div class="spark" id="spark"></div>
+      </div>
+      <div class="card" style="--i:1"><h3>Today vs daily cap</h3><div class="gauge" id="gDay"></div></div>
+      <div class="card" style="--i:2"><h3>This month vs monthly cap</h3><div class="gauge" id="gMonth"></div></div>
+    </div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card tile" style="--i:3"><h3>Calls · last 5 min</h3><div class="v num" id="c5">0</div><div class="s num" id="u5">$0</div></div>
+      <div class="card tile" style="--i:4"><h3>AI jobs running</h3><div class="v num" id="jobs">0</div><div class="s">generating / grading now</div></div>
+      <div class="card tile" style="--i:5"><h3>Students</h3><div class="v num" id="stuOn">0</div><div class="s num" id="stuTot">online · 0 total</div></div>
+      <div class="card tile" style="--i:6"><h3>Avg latency · today</h3><div class="v num" id="lat">–</div><div class="s num" id="errRate">0% failed calls</div></div>
+    </div>
+    <div class="card" style="--i:7;margin-top:14px">
+      <h3>Live activity <span class="sp"></span><span class="chip"><span class="dot live" style="width:7px;height:7px"></span>streaming</span></h3>
+      <div class="feed" id="feed"><div class="empty">Waiting for the first student… every AI call will appear here the moment it finishes.</div></div>
+    </div>
+  </section>
+
+  <!-- MONEY -->
+  <section class="view" id="v-money">
+    <div class="grid g2">
+      <div class="card" style="--i:0">
+        <h3>OpenAI credit <span class="sp"></span><button class="btn ghost" id="probeBtn" style="padding:6px 10px;font-size:12.5px">Check now</button></h3>
+        <div id="credBig" class="tile"><div class="v">–</div></div>
+        <p class="note" id="credNote"></p>
+      </div>
+      <div class="card" style="--i:1">
+        <h3>Remaining balance (tracked)</h3>
+        <div class="tile"><div class="v num" id="remUsd">Not set</div><div class="s num" id="remInr"></div></div>
+        <div class="drain"><i id="drain"></i></div>
+        <div class="note num" id="remNote">Enter the credit balance shown on platform.openai.com → Billing; Maruti subtracts every cent JEEQGen spends after that.</div>
+        <div style="display:flex;gap:8px;margin-top:10px"><div class="in" style="flex:1"><span>$</span><input id="balIn" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 10.00"></div><button class="btn" id="balSave">Set</button></div>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card tile" style="--i:2"><h3>This month</h3><div class="v num" id="mUsd">$0</div><div class="s num" id="mInr">₹0</div></div>
+      <div class="card tile" style="--i:3"><h3>Projected month-end</h3><div class="v num" id="proj">$0</div><div class="s">at the last 7 days' pace</div></div>
+      <div class="card tile" style="--i:4"><h3>All time</h3><div class="v num" id="allUsd">$0</div><div class="s num" id="allSince">since –</div></div>
+      <div class="card tile" style="--i:5"><h3>Cost per student · 30 d</h3><div class="v num" id="perStu">$0</div><div class="s num" id="perStuN">0 active students</div></div>
+    </div>
+    <div class="card" style="--i:6;margin-top:14px">
+      <h3>Spend per hour · last 48 h <span class="sp"></span><span class="chip num" id="h48">$0</span></h3>
+      <div class="cols" id="hourly"></div>
+      <details class="tbl"><summary>Show as table</summary><div id="hourlyTbl"></div></details>
+    </div>
+    <div class="card" style="--i:7;margin-top:14px">
+      <h3>Spend per day · last 30 days <span class="sp"></span><span class="chip num" id="d30">$0</span></h3>
+      <div class="cols" id="daily"></div>
+      <details class="tbl"><summary>Show as table</summary><div id="dailyTbl"></div></details>
+    </div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card tile" style="--i:8"><h3>Input tokens · 30 d</h3><div class="v num" id="tIn">0</div><div class="s num" id="tCached">0 cached</div></div>
+      <div class="card tile" style="--i:9"><h3>Output tokens · 30 d</h3><div class="v num" id="tOut">0</div><div class="s num" id="tReason">0 reasoning</div></div>
+      <div class="card tile" style="--i:10"><h3>Model calls · 30 d</h3><div class="v num" id="tCalls">0</div><div class="s num" id="tFail">0 failed</div></div>
+      <div class="card tile" style="--i:11"><h3>OpenAI-billed · 30 d</h3><div class="v num" id="orgUsd">–</div><div class="s" id="orgNote">add OPENAI_ADMIN_KEY to see the real bill</div></div>
+    </div>
+  </section>
+
+  <!-- BREAKDOWN -->
+  <section class="view" id="v-mix">
+    <div class="card" style="--i:0;margin-bottom:14px"><h3>Window</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap" id="rangeBtns">
+        <button class="btn ghost" data-d="1">Today-ish (24 h)</button><button class="btn ghost" data-d="7">7 days</button>
+        <button class="btn" data-d="30">30 days</button><button class="btn ghost" data-d="365">1 year</button>
+      </div></div>
+    <div class="grid g2">
+      <div class="card" style="--i:1"><h3>By feature (what students did)</h3><div class="bars" id="bOp"></div></div>
+      <div class="card" style="--i:2"><h3>Average cost per student action</h3><div class="bars" id="bPer"></div></div>
+      <div class="card" style="--i:3"><h3>By pipeline stage</h3><div class="bars" id="bStage"></div></div>
+      <div class="card" style="--i:4"><h3>By model</h3><div class="bars" id="bModel"></div></div>
+      <div class="card" style="--i:5"><h3>Top students by spend</h3><div class="bars" id="bUser"></div></div>
+      <div class="card" style="--i:6"><h3>Failures</h3><div id="bErr" class="note"></div></div>
+    </div>
+  </section>
+
+  <!-- LIMITS -->
+  <section class="view" id="v-limits">
+    <div class="card" style="--i:0">
+      <div class="row"><div><label>Pause all AI</label><span class="hint">Emergency stop. Students see a friendly "paused" message; nothing is charged.</span></div>
+        <label class="sw"><input type="checkbox" id="paused"><i></i></label></div>
+      <div class="row"><div><label>Daily cap (whole app)</label><span class="hint num" id="hDay"></span></div><div class="in"><span>$</span><input id="capDay" type="number" step="0.05" min="0" inputmode="decimal"></div></div>
+      <div class="row"><div><label>Monthly cap (whole app)</label><span class="hint num" id="hMonth"></span></div><div class="in"><span>$</span><input id="capMonth" type="number" step="0.5" min="0" inputmode="decimal"></div></div>
+      <div class="row"><div><label>Per-student daily cap</label><span class="hint num" id="hUser"></span></div><div class="in"><span>$</span><input id="capUser" type="number" step="0.01" min="0" inputmode="decimal"></div></div>
+      <div class="row"><div><label>Warn me above</label><span class="hint">Gauges turn amber past this share of a cap.</span></div><div class="in"><input id="alertPct" type="number" step="5" min="10" max="100" inputmode="numeric"><span>%</span></div></div>
+      <div class="row"><div><label>Daily call ceiling</label><span class="hint num" id="hCalls"></span></div><span class="chip">set by JEEQGEN_DAILY_CALL_CAP</span></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="saveLimits">Save limits</button></div>
+      <p class="note">Set a cap to 0 to switch it off. Caps are checked before every AI call, so spend can overshoot by at most one call (≈ $0.001–0.01).</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-more">
+    <div class="grid g2">
+      <div class="card" style="--i:0"><h3>Prices (USD per 1M tokens)</h3>
+        <table class="pr"><thead><tr><th>Model</th><th>Input</th><th>Cached</th><th>Output</th></tr></thead><tbody id="prices"></tbody></table>
+        <div style="display:flex;gap:8px;justify-content:space-between;margin-top:10px">
+          <button class="btn ghost" id="addModel">+ Model</button><button class="btn" id="savePrices">Save prices</button></div>
+        <p class="note">Defaults are OpenAI's standard-tier list prices (Dec 2026). Costs are recorded at the price in force when each call happens.</p>
+      </div>
+      <div class="card" style="--i:1"><h3>Currency, data & device</h3>
+        <div class="row"><div><label>1 USD in ₹</label></div><div class="in"><span>₹</span><input id="fx" type="number" step="0.01" min="1" inputmode="decimal"></div></div>
+        <div class="row"><div><label>Export usage</label><span class="hint">Every call, as CSV</span></div><a class="btn ghost" id="exp" href="/maruti/api/export.csv?days=365" download>Download</a></div>
+        <div class="row"><div><label>Backup</label><span class="hint" id="bkNote">–</span></div><button class="btn ghost" id="bkNow">Back up now</button></div>
+        <div class="row"><div><label>Storage</label><span class="hint" id="stNote">–</span></div></div>
+        <div class="row"><div><label>Install on phone</label><span class="hint">Android: ⋮ → Add to Home screen · iPhone: Share → Add to Home Screen</span></div><button class="btn ghost" id="install" hidden>Install</button></div>
+        <div class="row"><div><label>Sign out</label></div><button class="btn danger" id="logout">Sign out</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const S = {sum: null, lastId: 0, days: 30, fx: 95, spark: [], timer: null, seen: new Set()};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const usd = (v, d) => { v = +v || 0; const a = Math.abs(v); d = d ?? (a === 0 ? 2 : a < 0.01 ? 5 : a < 1 ? 4 : 2); return (v < 0 ? '−$' : '$') + a.toFixed(d); };
+const inr = v => '₹' + ((+v || 0) * S.fx).toLocaleString('en-IN', {maximumFractionDigits: (+v||0) * S.fx < 10 ? 2 : 0, minimumFractionDigits: (+v||0)*S.fx < 10 ? 2 : 0});
+const big = n => { n = +n || 0; return n >= 1e9 ? (n/1e9).toFixed(2)+'B' : n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e4 ? (n/1e3).toFixed(1)+'k' : Math.round(n).toLocaleString('en-IN'); };
+const ago = ts => { const s = Math.max(0, Date.now()/1000 - ts); return s < 60 ? Math.round(s)+'s ago' : s < 3600 ? Math.round(s/60)+'m ago' : s < 86400 ? Math.round(s/3600)+'h ago' : Math.round(s/86400)+'d ago'; };
+const toast = (m, ms = 2400) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms); };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, {credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, ...opt});
+  if (r.status === 401) { showLogin(); throw new Error('auth'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.detail || ('HTTP ' + r.status));
+  return j;
+}
+
+/* count-up animation for any numeric text */
+function tween(el, to, fmt) {
+  const from = +el.dataset.v || 0; el.dataset.v = to;
+  if (reduce || from === to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), dur = 900;
+  const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+/* ripple on every button */
+document.addEventListener('pointerdown', e => { const b = e.target.closest('.btn'); if (!b) return;
+  const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), sp = document.createElement('span');
+  sp.className = 'rip'; sp.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s/2}px;top:${e.clientY - r.top - s/2}px`;
+  b.appendChild(sp); setTimeout(() => sp.remove(), 650); });
+
+/* ── tabs with sliding pill + swipe ── */
+const views = ['live', 'money', 'mix', 'limits', 'more'];
+function movePill() { const b = $('#tabs button.on'), p = $('#pill'); if (!b) return; p.style.left = b.offsetLeft + 'px'; p.style.width = b.offsetWidth + 'px'; }
+function go(v) { $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+  $$('#v-' + v + ' .card').forEach(c => { c.style.animation = 'none'; c.offsetHeight; c.style.animation = ''; });
+  movePill(); buzz(8); try { localStorage.setItem('maruti.tab', v); } catch (e) {} render(); }
+$$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.v));
+addEventListener('resize', movePill);
+let sx = null, sy = null;
+addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive: true});
+addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && !e.target.closest('input,.cols,table,.feed')) {
+    const i = views.indexOf($('#tabs button.on').dataset.v); const n = Math.max(0, Math.min(views.length - 1, i + (dx < 0 ? 1 : -1))); if (n !== i) go(views[n]); }
+  sx = null; }, {passive: true});
+
+/* pull to refresh */
+let py = null, pulling = false;
+addEventListener('touchstart', e => { if (scrollY <= 0) py = e.touches[0].clientY; }, {passive: true});
+addEventListener('touchmove', e => { if (py === null) return; const d = e.touches[0].clientY - py;
+  if (d > 0) { pulling = d > 80; $('#ptr').classList.add('on'); $('#ptr').style.transform = `translate(-50%,${Math.min(d, 110) - 60}px) rotate(${d*3}deg)`; } }, {passive: true});
+addEventListener('touchend', async () => { if (py === null) return; py = null; const p = $('#ptr');
+  if (pulling) { p.classList.add('spin'); buzz(15); await loadSummary(true).catch(() => {}); }
+  p.classList.remove('spin', 'on'); p.style.transform = ''; pulling = false; });
+
+/* ── gauges ── */
+function gauge(el, used, cap, label) {
+  const alert = (S.sum?.limits?.alert_pct || 80) / 100;
+  const k = cap ? Math.min(1, used / cap) : 0, R = 40, C = 2 * Math.PI * R;
+  const col = !cap ? 'var(--s1)' : k >= 1 ? 'var(--crit)' : k >= alert ? 'var(--warn)' : 'var(--s3)';
+  if (!el.firstChild) el.innerHTML = `<svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="${R}" fill="none" stroke-width="10"/><circle class="val" cx="50" cy="50" r="${R}" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><div class="lbl"><b class="num"></b><span class="num"></span></div>`;
+  const v = el.querySelector('.val'); v.style.stroke = col;
+  requestAnimationFrame(() => v.style.strokeDashoffset = C * (1 - (cap ? k : 0)));
+  el.querySelector('b').textContent = cap ? Math.round(k * 100) + '%' : 'no cap';
+  el.querySelector('span').textContent = `${usd(used)} of ${cap ? usd(cap, 2) : '∞'} ${label}`;
+}
+
+/* ── live feed ── */
+const OPI = {'Generate set': ['✨', 's1'], 'Smart practice': ['🎯', 's7'], 'Grade photo': ['📸', 's2'], 'Re-grade': ['✏️', 's4'],
+  'Worked solution': ['📖', 's3'], 'Typed-answer check': ['⌨️', 's5'], 'Credit probe': ['🔋', 's6'], 'Hint': ['💡', 's4'], 'Other': ['•', 's1']};
+function evHtml(e, isNew) {
+  const [ic, col] = OPI[e.op] || OPI.Other;
+  return `<div class="ev ${e.ok ? '' : 'err'} ${isNew ? 'new' : ''}" title="${esc(e.error || '')}">
+    <div class="ic" style="background:color-mix(in srgb,var(--${col === 's7' ? 's1' : col}) 22%,transparent)">${e.ok ? ic : '⚠️'}</div>
+    <div class="t">${esc(e.op)} <span style="color:var(--ink3);font-weight:500">· ${esc(e.stage)}</span></div>
+    <div class="c num">${e.ok ? usd(e.cost_usd) : 'failed'}</div>
+    <div class="m num">${esc(e.user || 'system')} · ${esc(e.model)} · ${big(e.prompt_tokens)} in${e.cached_tokens ? ' (' + big(e.cached_tokens) + ' cached)' : ''} / ${big(e.completion_tokens)} out</div>
+    <div class="l num">${(e.latency_ms/1000).toFixed(1)}s · ${ago(e.ts)}</div></div>`;
+}
+let feedEvents = [];
+function renderFeed(newOnes) {
+  const f = $('#feed');
+  if (!feedEvents.length) return;
+  if (newOnes && newOnes.length && f.querySelector('.ev')) {
+    newOnes.forEach(e => f.insertAdjacentHTML('afterbegin', evHtml(e, true)));
+    while (f.children.length > 80) f.lastChild.remove();
+  } else f.innerHTML = feedEvents.slice().reverse().slice(0, 80).map(e => evHtml(e, false)).join('');
+}
+
+/* ── sparkline of last 60 minutes (calls per 2 min) ── */
+function spark() {
+  const now = Date.now() / 1000, B = 30, w = 300, h = 46, buckets = Array(B).fill(0);
+  feedEvents.forEach(e => { const i = Math.floor((now - e.ts) / 120); if (i >= 0 && i < B) buckets[B - 1 - i] += e.cost_usd; });
+  const mx = Math.max(...buckets, 1e-9), pts = buckets.map((v, i) => [i * w / (B - 1), h - 4 - (v / mx) * (h - 8)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  $('#spark').innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="Spend over the last hour">
+    <defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#338ced" stop-opacity=".45"/><stop offset="1" stop-color="#338ced" stop-opacity="0"/></linearGradient></defs>
+    <path d="${d} L${w} ${h} L0 ${h}Z" fill="url(#sg)"/><path class="ln" d="${d}" fill="none" stroke="#338ced" stroke-width="2" style="--len:900"/></svg>`;
+}
+
+/* ── column chart with hover tooltip ── */
+function cols(el, rows, label, valueKey = 'usd') {
+  const W = 600, H = 180, pad = 26, n = rows.length;
+  if (!n) { el.innerHTML = '<div class="empty">No spend in this window yet.</div>'; return; }
+  const mx = Math.max(...rows.map(r => r[valueKey]), 1e-9), bw = (W - pad) / n, gap = Math.min(4, bw * .25);
+  const ticks = [0, mx / 2, mx];
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">`;
+  ticks.forEach(t => { const y = H - 18 - (t / mx) * (H - 30); s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/><text x="${pad - 4}" y="${y + 3}" fill="var(--ink3)" font-size="9" text-anchor="end">${t ? usd(t, t < .01 ? 4 : 2) : '0'}</text>`; });
+  rows.forEach((r, i) => { const hh = Math.max(r[valueKey] > 0 ? 2 : 0, (r[valueKey] / mx) * (H - 30)), x = pad + i * bw + gap / 2;
+    s += `<rect class="c" data-i="${i}" x="${x}" y="${H - 18 - hh}" width="${Math.max(1, bw - gap)}" height="${hh}" rx="${Math.min(4, (bw - gap) / 2)}" fill="var(--s1)"/>`;
+    s += `<rect data-i="${i}" x="${pad + i * bw}" y="0" width="${bw}" height="${H - 18}" fill="transparent"/>`;
+    if (i % Math.ceil(n / 8) === 0) s += `<text x="${x + (bw - gap) / 2}" y="${H - 4}" fill="var(--ink3)" font-size="9" text-anchor="middle">${esc(r.lbl)}</text>`; });
+  s += `<line x1="${pad}" x2="${W}" y1="${H - 18}" y2="${H - 18}" stroke="var(--axis)"/></svg>`;
+  el.innerHTML = s;
+  const tip = $('#tip');
+  el.querySelectorAll('rect[data-i]').forEach(rc => {
+    const show = ev => { const r = rows[+rc.dataset.i]; tip.innerHTML = `<b class="num">${usd(r.usd)} · ${inr(r.usd)}</b>${esc(r.full || r.lbl)} · ${r.n} calls · ${big(r.tok)} tokens`;
+      const x = (ev.touches ? ev.touches[0].clientX : ev.clientX), y = (ev.touches ? ev.touches[0].clientY : ev.clientY);
+      tip.style.left = Math.min(innerWidth - 230, Math.max(8, x - 90)) + 'px'; tip.style.top = (y - 66) + 'px'; tip.classList.add('on');
+      el.querySelectorAll('rect.c').forEach(c => c.style.opacity = c.dataset.i === rc.dataset.i ? 1 : .45); };
+    rc.addEventListener('mousemove', show); rc.addEventListener('touchstart', show, {passive: true});
+    rc.addEventListener('mouseleave', () => { tip.classList.remove('on'); el.querySelectorAll('rect.c').forEach(c => c.style.opacity = 1); });
+  });
+}
+function table(el, rows) { el.innerHTML = `<table><tr><th>When</th><th>Calls</th><th>Tokens</th><th>USD</th></tr>${rows.map(r => `<tr><td>${esc(r.full || r.lbl)}</td><td>${r.n}</td><td>${big(r.tok)}</td><td>${usd(r.usd)}</td></tr>`).join('')}</table>`; }
+
+/* ── horizontal bars ── */
+const PAL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
+function bars(el, rows, fmt, colorByIndex) {
+  if (!rows.length) { el.innerHTML = '<div class="empty">Nothing yet.</div>'; return; }
+  const mx = Math.max(...rows.map(r => r.val), 1e-9);
+  el.innerHTML = rows.map((r, i) => `<div class="bar" title="${esc(r.tip || '')}"><span class="nm">${esc(r.k || '—')}</span><span class="tr"><span class="fl" style="background:${colorByIndex ? PAL[i % PAL.length] : 'var(--s1)'}" data-w="${(r.val / mx) * 100}"></span></span><span class="vv num">${fmt(r.val)}</span></div>`).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('.fl').forEach(f => f.style.width = f.dataset.w + '%')));
+}
+
+/* ── credit status ── */
+function credit(c) {
+  const map = {ok: ['live', 'Credit OK', 'good'], exhausted: ['bad', 'Out of credit', 'bad'], bad_key: ['bad', 'Key rejected', 'bad'], error: ['warn', 'Check failed', 'warn'], unknown: ['warn', 'Not checked', 'warn']};
+  const [dot, txt, cls] = map[c.status] || map.unknown;
+  $('#credDot').className = 'dot ' + dot; $('#credTxt').textContent = txt;
+  $('#credBig').innerHTML = `<div class="v"><span class="chip ${cls}" style="font-size:15px;padding:6px 12px">${dot === 'live' ? '✓' : '!'} ${txt}</span></div>`;
+  $('#credNote').innerHTML = (c.checked_at ? `Last checked ${ago(c.checked_at)}. ` : '') + (c.status === 'exhausted' ? '<b>Students can\'t use AI features until you add credit</b> at platform.openai.com → Settings → Billing. ' : '') +
+    'OpenAI doesn\'t share your exact remaining credit with an API key, so the balance on the right is tracked by Maruti.';
+}
+
+/* ── main render ── */
+function render() {
+  const d = S.sum; if (!d) return;
+  S.fx = d.settings.usd_inr || 95;
+  const L = d.limits;
+  tween($('#todayUsd'), d.today.usd, v => usd(v)); tween($('#todayInr'), d.today.usd, v => inr(v));
+  $('#todayCalls').textContent = d.today.n + ' calls';
+  gauge($('#gDay'), L.day_usd, L.daily_usd_cap, 'today'); gauge($('#gMonth'), L.month_usd, L.monthly_usd_cap, 'this month');
+  $('#stuOn').textContent = d.students ? d.students.online_10m : '–';
+  $('#stuTot').textContent = d.students ? `online · ${d.students.active_24h} today · ${d.students.total} ever` : '';
+  tween($('#lat'), d.today.lat / 1000, v => v ? v.toFixed(1) + 's' : '–');
+  $('#errRate').textContent = (d.today.n ? Math.round(100 * (d.today.n - d.today.ok) / d.today.n) : 0) + '% failed calls';
+  credit(d.credit);
+  // money
+  const b = d.balance;
+  if (b.remaining_usd != null) { tween($('#remUsd'), b.remaining_usd, v => usd(v, 2)); $('#remInr').textContent = inr(b.remaining_usd);
+    const k = b.set_usd ? Math.max(0, Math.min(1, b.remaining_usd / b.set_usd)) : 0; requestAnimationFrame(() => $('#drain').style.width = (k * 100) + '%');
+    $('#drain').style.background = k < .15 ? 'linear-gradient(90deg,#dc3c3d,#f18a59)' : '';
+    $('#remNote').textContent = `${usd(b.spent_since)} spent by JEEQGen since you set ${usd(b.set_usd, 2)} on ${new Date(b.set_at).toLocaleString()}. Other apps using the same key are not counted.`;
+  }
+  tween($('#mUsd'), d.month.usd, v => usd(v)); $('#mInr').textContent = inr(d.month.usd);
+  const last7 = d.daily.slice(-7).reduce((a, r) => a + r.usd, 0) / Math.max(1, Math.min(7, d.daily.length || 1));
+  const now = new Date(), dim = new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 0).getDate();
+  tween($('#proj'), d.month.usd + last7 * (dim - now.getUTCDate()), v => usd(v, 2));
+  tween($('#allUsd'), d.all.usd, v => usd(v)); $('#allSince').textContent = d.first_event ? 'since ' + new Date(d.first_event * 1000).toLocaleDateString() : 'no calls yet';
+  tween($('#perStu'), d.range.users ? d.range.usd / d.range.users : 0, v => usd(v)); $('#perStuN').textContent = `${d.range.users} active students`;
+  const hrs = [], byH = Object.fromEntries(d.hourly.map(r => [r.h, r]));
+  for (let i = 0; i < 48; i++) { const t = new Date((d.now - (48 - i) * 3600) * 1000), r = byH[i] || {};
+    hrs.push({lbl: t.getHours() + ':00', full: t.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}), usd: r.usd || 0, n: r.n || 0, tok: r.tok || 0}); }
+  cols($('#hourly'), hrs, 'Spend per hour, last 48 hours'); table($('#hourlyTbl'), hrs.filter(r => r.n));
+  $('#h48').textContent = usd(hrs.reduce((a, r) => a + r.usd, 0));
+  const dys = [], byD = Object.fromEntries(d.daily.map(r => [r.d, r]));
+  for (let i = 29; i >= 0; i--) { const t = new Date(d.now * 1000 - i * 86400000), key = t.toISOString().slice(0, 10), r = byD[key] || {};
+    dys.push({lbl: t.getDate() + '/' + (t.getMonth() + 1), full: t.toDateString(), usd: r.usd || 0, n: r.n || 0, tok: r.tok || 0}); }
+  cols($('#daily'), dys, 'Spend per day, last 30 days'); table($('#dailyTbl'), dys.filter(r => r.n));
+  $('#d30').textContent = usd(dys.reduce((a, r) => a + r.usd, 0));
+  tween($('#tIn'), d.range.pt, big); $('#tCached').textContent = big(d.range.cached) + ' cached (cheaper)';
+  tween($('#tOut'), d.range.ct, big); $('#tReason').textContent = big(d.range.rt) + ' of them reasoning';
+  tween($('#tCalls'), d.range.n, big); $('#tFail').textContent = (d.range.n - d.range.ok) + ' failed';
+  if (d.org_costs && d.org_costs.ok) { tween($('#orgUsd'), d.org_costs.total_usd, v => usd(v)); $('#orgNote').textContent = 'whole OpenAI organisation, from OpenAI'; }
+  else if (d.org_costs) $('#orgNote').textContent = 'Costs API error: ' + (d.org_costs.error || '');
+  // breakdown
+  bars($('#bOp'), d.by_op.map(r => ({k: r.k, val: r.usd, tip: `${r.n} calls`})), v => usd(v), true);
+  const per = {}; d.by_op.forEach(r => per[r.k] = r);
+  bars($('#bPer'), d.by_op.filter(r => r.actions).map(r => ({k: r.k, val: r.usd / r.actions, tip: `${r.actions} actions · ${(r.n / r.actions).toFixed(1)} model calls each`})), v => usd(v), true);
+  bars($('#bStage'), d.by_stage.map(r => ({k: r.k, val: r.usd, tip: `${r.n} calls · avg ${(r.lat/1000).toFixed(1)}s`})), v => usd(v));
+  bars($('#bModel'), d.by_model.map(r => ({k: r.k, val: r.usd, tip: `${big(r.pt)} in / ${big(r.ct)} out`})), v => usd(v), true);
+  bars($('#bUser'), d.by_user.filter(r => r.k).map(r => ({k: r.k, val: r.usd, tip: `${r.n} calls`})), v => usd(v));
+  $('#bErr').innerHTML = d.errors.length ? d.errors.map(e => `<div class="row"><div><label>${e.n}×</label><span class="hint">${esc(e.error).slice(0, 160)}</span></div><span class="chip">${ago(e.last)}</span></div>`).join('') : '<div class="empty">No failed calls 🎉</div>';
+  // limits form (only fill when not focused, so typing isn't clobbered)
+  const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v ?? ''; };
+  $('#paused').checked = !!L.paused; set('#capDay', L.daily_usd_cap); set('#capMonth', L.monthly_usd_cap); set('#capUser', L.user_daily_usd_cap); set('#alertPct', L.alert_pct);
+  $('#hDay').textContent = `${usd(L.day_usd)} used today`; $('#hMonth').textContent = `${usd(L.month_usd)} used this month`;
+  $('#hUser').textContent = L.top_user_today && L.top_user_today[0] ? `highest today: ${L.top_user_today[0]} ${usd(L.top_user_today[1])}` : 'no student has spent anything today';
+  $('#hCalls').textContent = `${L.calls.used} of ${L.calls.cap || '∞'} calls used today`;
+  set('#fx', S.fx);
+  if (!$('#prices').dataset.ok || document.activeElement?.closest('#prices') == null) {
+    $('#prices').innerHTML = Object.entries(d.settings.prices).map(([m, p]) => `<tr><td><input value="${esc(m)}" data-k="m"></td>${p.map((x, i) => `<td><input type="number" step="0.001" min="0" value="${x}" data-k="${i}" inputmode="decimal"></td>`).join('')}</tr>`).join('');
+    $('#prices').dataset.ok = 1; }
+  const bk = d.backup || {}; $('#bkNote').textContent = bk.enabled ? `to a private Hugging Face dataset · last ${bk.last_upload ? ago(bk.last_upload) : 'not yet'}${bk.last_error ? ' · ' + bk.last_error : ''}` : 'off – add HF_TOKEN + JEEQGEN_BACKUP_REPO secrets to keep history across restarts';
+  $('#bkNow').hidden = !bk.enabled;
+  $('#stNote').textContent = d.persistent_storage ? 'persistent disk' : (bk.enabled ? 'temporary disk, backed up' : 'temporary disk – history resets when the Space restarts');
+}
+
+async function loadSummary(manual) {
+  const d = await api('/maruti/api/summary?days=' + S.days);
+  S.sum = d; render(); $('#upd').textContent = 'updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  if (manual) toast('Refreshed');
+}
+async function loadLive() {
+  const d = await api('/maruti/api/live?after=' + S.lastId);
+  const fresh = d.events.filter(e => !S.seen.has(e.id));
+  fresh.forEach(e => S.seen.add(e.id));
+  if (fresh.length) { feedEvents = feedEvents.concat(fresh).slice(-300); S.lastId = Math.max(S.lastId, ...fresh.map(e => e.id));
+    renderFeed(S.lastId && feedEvents.length > fresh.length ? fresh : null); if (S.lastId) buzz(4); }
+  else if (!feedEvents.length) renderFeed();
+  spark();
+  tween($('#c5'), d.calls_5m, v => Math.round(v)); $('#u5').textContent = usd(d.usd_5m) + ' · ' + d.users_5m + ' students';
+  tween($('#jobs'), d.jobs_running, v => Math.round(v));
+  if (S.sum) { S.sum.today.usd = d.day_usd; S.sum.limits.day_usd = d.day_usd; S.sum.limits.month_usd = d.month_usd;
+    tween($('#todayUsd'), d.day_usd, v => usd(v)); tween($('#todayInr'), d.day_usd, v => inr(v));
+    gauge($('#gDay'), d.day_usd, S.sum.limits.daily_usd_cap, 'today'); gauge($('#gMonth'), d.month_usd, S.sum.limits.monthly_usd_cap, 'this month'); credit(d.credit); }
+}
+function loop() {
+  clearInterval(S.timer); let n = 0;
+  S.timer = setInterval(() => { if (document.hidden) return; loadLive().catch(() => {}); if (++n % 8 === 0) loadSummary().catch(() => {}); }, 2500);
+}
+
+/* ── actions ── */
+async function save(patch, msg) { try { await api('/maruti/api/settings', {method: 'POST', body: JSON.stringify(patch)}); buzz([10, 40, 10]); toast(msg); await loadSummary(); } catch (e) { toast('⚠️ ' + e.message); } }
+$('#paused').onchange = e => save({paused: e.target.checked}, e.target.checked ? '⏸ AI paused for everyone' : '▶️ AI resumed');
+$('#saveLimits').onclick = () => save({daily_usd_cap: $('#capDay').value || 0, monthly_usd_cap: $('#capMonth').value || 0, user_daily_usd_cap: $('#capUser').value || 0, alert_pct: $('#alertPct').value || 80}, '✓ Limits saved');
+$('#balSave').onclick = () => { const v = $('#balIn').value; if (v === '') return toast('Type the balance first'); save({balance_usd: v}, '✓ Balance set – tracking from now'); $('#balIn').value = ''; };
+$('#fx').onchange = e => save({usd_inr: e.target.value}, '✓ Rate saved');
+$('#savePrices').onclick = () => { const p = {}; $$('#prices tr').forEach(tr => { const m = tr.querySelector('[data-k=m]').value.trim(); if (m) p[m] = [0, 1, 2].map(i => +tr.querySelector(`[data-k="${i}"]`).value || 0); });
+  $('#prices').dataset.ok = ''; save({prices: p}, '✓ Prices saved'); };
+$('#addModel').onclick = () => { $('#prices').insertAdjacentHTML('beforeend', `<tr><td><input data-k="m" placeholder="model id"></td>${[0, 1, 2].map(i => `<td><input type="number" step="0.001" min="0" value="0" data-k="${i}"></td>`).join('')}</tr>`); $('#prices').lastElementChild.querySelector('input').focus(); };
+$('#probeBtn').onclick = $('#credBtn').onclick = async () => { $('#credTxt').textContent = 'Checking…'; $('#credDot').className = 'dot warn';
+  try { const r = await api('/maruti/api/probe', {method: 'POST'}); credit(r.credit); toast(r.credit.status === 'ok' ? '✓ Credit available' : '⚠️ ' + (r.credit.status === 'exhausted' ? 'Out of credit' : r.credit.status)); loadLive(); } catch (e) { toast('⚠️ ' + e.message); } };
+$('#bkNow').onclick = async () => { try { await api('/maruti/api/backup', {method: 'POST'}); toast('✓ Backed up'); loadSummary(); } catch (e) { toast('⚠️ ' + e.message); } };
+$('#logout').onclick = async () => { await fetch('/maruti/api/logout', {method: 'POST'}); location.reload(); };
+$$('#rangeBtns button').forEach(b => b.onclick = () => { S.days = +b.dataset.d; $$('#rangeBtns button').forEach(x => x.className = 'btn ' + (x === b ? '' : 'ghost')); loadSummary(); });
+let deferred; addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#install').hidden = false; });
+$('#install').onclick = async () => { if (!deferred) return; deferred.prompt(); deferred = null; $('#install').hidden = true; };
+
+/* ── login ── */
+function showLogin() { clearInterval(S.timer); $('#app').hidden = true; $('#login').hidden = false; setTimeout(() => $('#key').focus(), 100); }
+$('#loginForm').onsubmit = async e => { e.preventDefault(); $('#lerr').textContent = '';
+  try { await api('/maruti/api/login', {method: 'POST', body: JSON.stringify({key: $('#key').value})}); $('#key').value = ''; buzz([10, 30, 10]); start(); }
+  catch (err) { const f = $('#loginForm'); f.classList.remove('shake'); f.offsetWidth; f.classList.add('shake'); buzz(80); $('#lerr').textContent = err.message === 'auth' ? 'Wrong key' : err.message; } };
+
+async function start() {
+  try { await loadSummary(); } catch (e) { if (e.message !== 'auth') { $('#upd').textContent = 'offline – retrying'; setTimeout(start, 4000); } return; }
+  $('#login').hidden = true; $('#app').hidden = false;
+  let t = 'live'; try { t = localStorage.getItem('maruti.tab') || 'live'; } catch (e) {}
+  go(views.includes(t) ? t : 'live');
+  await loadLive().catch(() => {}); loop();
+  if (S.sum && S.sum.credit.status === 'unknown') $('#probeBtn').click();   // one tiny call tells us if the key has credit
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/maruti/sw.js', {scope: '/maruti'}).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.sum) { loadLive().catch(() => {}); loadSummary().catch(() => {}); } });
+start();
+})();
+</script>
+</body>
+</html>

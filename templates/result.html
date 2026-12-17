@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your questions — JEEQGen</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
+  <link rel="stylesheet" href="/static/style.css?v=8"><link rel="stylesheet" href="/static/fx.css?v=1">
   <script>
     window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$']], processEscapes: true, processEnvironments: true },
       options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] } };
@@ -126,7 +126,7 @@
         input.classList.remove('good', 'bad');
         if (!r.ok || !d.ok) { msg.className = 'qc-msg meh'; msg.textContent = d.error || 'Could not check this one.'; }
         else if (d.correct === true) { input.classList.add('good'); msg.className = 'qc-msg good';
-          msg.textContent = '✓ Matches the verified answer' + (d.confidence === 'medium' ? ' (medium confidence)' : '') + '. Upload your working if you want a review of the method too.'; }
+          msg.textContent = '✓ Matches the verified answer' + (d.confidence === 'medium' ? ' (medium confidence)' : '') + '. Upload your working if you want a review of the method too.'; window.fxConfetti && window.fxConfetti(70); }
         else if (d.correct === false) { input.classList.add('bad'); msg.className = 'qc-msg bad';
           msg.innerHTML = '✗ Not matching. ' + (d.reference_answer ? 'Verified answer: <strong>' + escapeHtml(d.reference_answer) + '</strong>. ' : (tries[i] < 3 ? 'Have another go — or take a hint. ' : '')) + 'Upload your working to find exactly where it diverged.'; if (d.reference_answer) typeset(msg); }
         else { msg.className = 'qc-msg meh'; msg.textContent = "Couldn't tell if that's the same — try a simpler form (e.g. 2.5, or sqrt(2)/2), or upload your working."; }
@@ -188,5 +188,6 @@
     } catch (err) { status.innerHTML = '<span class="error-text">⚠ ' + escapeHtml(err.message) + '</span>'; btn.disabled = false; }
   }
 </script>
+<script src="/static/fx.js?v=1" defer></script>
 </body>
 </html>

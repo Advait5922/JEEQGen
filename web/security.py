@@ -21,6 +21,9 @@ def _load_secret() -> bytes:
     env = os.environ.get("JEEQGEN_SECRET", "").strip()
     if env:
         return env.encode()
+    admin = os.environ.get("JEEQGEN_ADMIN_KEY", "").strip()
+    if admin:                                       # stable across restarts of an ephemeral host
+        return hashlib.sha256(b"jeeqgen-cookie-v1:" + admin.encode()).hexdigest().encode()
     path = os.path.join(DATA_DIR, ".secret")
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
@@ -127,8 +130,14 @@ def start_job(owner: str, stages: list, fn: Callable[[Job], dict]) -> Job:
             import traceback; traceback.print_exc()
             job.status = "error"
             job.error = getattr(exc, "user_message", None) or str(exc) or exc.__class__.__name__
-    _pool.submit(run)
+    import contextvars
+    _pool.submit(contextvars.copy_context().run, run)     # keep the request's metering context
     return job
+
+
+def active_jobs() -> int:
+    with _jobs_lock:
+        return sum(1 for v in _jobs.values() if v["job"].status == "running")
 
 
 def get_job(job_id: str, owner: str) -> Optional[Job]:

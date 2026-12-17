@@ -66,6 +66,17 @@ Notes for a public instance
 ## Benchmark results
 See [`eval/RESULTS.md`](eval/RESULTS.md): default setup (gpt-5.4-mini) – 23/24 verdicts, 0 correct solutions marked wrong, 0 wrong solutions passed.
 
+## Maruti – the owner's monitor (`/maruti`)
+A private, installable phone app (PWA, "Add to Home screen") that only opens with `JEEQGEN_ADMIN_KEY`.
+* **Live:** spend today in $ and ₹, gauges against your caps, every AI call as it happens (feature, pipeline stage, student, model, tokens, cost, latency).
+* **Money:** OpenAI credit status (one tiny probe call), tracked remaining balance, 48-hour and 30-day spend, tokens (input / cached / output / reasoning), projected month-end, and the real org-wide bill if you add `OPENAI_ADMIN_KEY` (OpenAI Costs API).
+* **Breakdown:** cost by feature, average cost per student action, by stage, model and student; failures.
+* **Limits (live, no redeploy):** pause switch, daily / monthly / per-student $ caps, alert threshold. They are checked before every AI call.
+* **Settings:** price table, USD→INR rate, CSV export, backup.
+
+OpenAI gives no "remaining credit" number to a normal API key, so Maruti tracks it: type the balance shown on platform.openai.com once and it subtracts every cent JEEQGen spends after that.
+**Keep history on a free Space:** add secrets `HF_TOKEN` (a *write* token) and `JEEQGEN_BACKUP_REPO` (e.g. `you/jeeqgen-data`). Both databases (student profiles + usage) are then backed up to that private dataset every 10 minutes and restored on restart.
+
 ## Validation surveys
 `/survey/aspirants` (JEE students) and `/survey/iitians` (JEE-Advanced qualifiers) – see `SURVEY_PLAN.md`. Responses: `/survey-results?key=$JEEQGEN_ADMIN_KEY&fmt=csv`. Standalone copies for sharing offline live in `surveys/`; rebuild with `python tools/build_surveys.py`.
 

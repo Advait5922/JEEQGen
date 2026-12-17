@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title }} — JEEQGen</title><link rel="stylesheet" href="/static/style.css?v=7"></head>
+<title>{{ title }} — JEEQGen</title><link rel="stylesheet" href="/static/style.css?v=8"><link rel="stylesheet" href="/static/fx.css?v=1"></head>
 <body>
 <div class="bg-particles"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="container fade-in"><div class="progress-wrap">
@@ -20,4 +20,5 @@
     onError: (m) => { const e = document.getElementById('err'); e.style.display = 'block';
       e.innerHTML = '<strong>We couldn\'t finish that.</strong><br>' + escapeHtml(m) + '<br><br><a class="button primary" href="/home">← Try again</a>'; }
   });
-</script></body></html>
+</script><script src="/static/fx.js?v=1" defer></script>
+</body></html>
