@@ -17,17 +17,23 @@ import gradio as gr                     # noqa: E402
 import uvicorn                          # noqa: E402
 from web.server import app as api       # noqa: E402
 
-try:
-    import spaces                       # ZeroGPU runtime wants one GPU-decorated function; it is never called
+if os.environ.get("JEEQGEN_USE_SPACES") == "1":
+    import spaces                       # optional: some ZeroGPU runtimes want one GPU-decorated function
 
     @spaces.GPU
     def _noop():
         return "ok"
-except Exception:
-    pass
 
 with gr.Blocks(title="JEEQGen status") as status:
     gr.Markdown("### JEEQGen is running – open the app at [/](/)")
 
 application = gr.mount_gradio_app(api, status, path="/status")
-uvicorn.run(application, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)), proxy_headers=True, forwarded_allow_ips="*")
+
+import socket                           # noqa: E402
+PORT = int(os.environ.get("PORT", 7860))
+with socket.socket() as _s:
+    busy = _s.connect_ex(("127.0.0.1", PORT)) == 0
+if busy:                                # diagnostics: who already holds the port?
+    print(f"[hf_space] port {PORT} is already in use; processes:", flush=True)
+    subprocess.run("ps -eo pid,ppid,cmd | head -40", shell=True)
+uvicorn.run(application, host="0.0.0.0", port=PORT, proxy_headers=True, forwarded_allow_ips="*")
