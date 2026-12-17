@@ -127,6 +127,30 @@ class Metering(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertEqual(self.m.probe_credit()["status"], "ok")
 
+    def test_4b_engagement_tracking_is_anonymous_and_aggregated(self):
+        anon = TestClient(self.app)
+        # a student's tab beacons time-on-screen + feature use (deltas)
+        r = anon.post("/api/track", json={"sid": "tab-xyz", "screens": {"Questions": 40, "Analysis": 15},
+                                          "events": {"hint": 2, "quick_check": 1}, "goal": "JEE Advanced", "subject": "Physics"})
+        self.assertTrue(r.json()["ok"])
+        anon.post("/api/track", json={"sid": "tab-xyz", "screens": {"Questions": 999999}})   # absurd value ignored
+        anon.post("/api/track", json={"sid": "tab-2", "screens": {"Home": 10}, "events": {"generate": 1, "evil": 5}})
+        own = TestClient(self.app)
+        own.post("/maruti/api/login", json={"key": "k3y"})
+        self.assertEqual(anon.get("/maruti/api/engagement").status_code, 401)   # owner-only
+        e = own.get("/maruti/api/engagement").json()
+        self.assertEqual(e["sessions"], 2)
+        scr = {r["name"]: r["secs"] for r in e["by_screen"]}
+        self.assertEqual(scr["Questions"], 40.0)                                # the 999999 second beacon was dropped
+        self.assertEqual(scr["Analysis"], 15.0)
+        feats = {r["name"]: r["uses"] for r in e["by_feature"]}
+        self.assertEqual(feats.get("hint"), 2)
+        self.assertNotIn("evil", feats)                                         # unknown features ignored
+        # engagement table stores no IP / identity beyond the anonymous session key
+        with self.m._conn() as c:
+            cols = {r[1] for r in c.execute("PRAGMA table_info(engagement)")}
+        self.assertEqual(cols & {"ip", "location", "contact", "email"}, set())
+
     def test_5_maruti_is_owner_only(self):
         anon = TestClient(self.app)
         self.assertEqual(anon.get("/maruti").status_code, 200)                   # shell only, no data

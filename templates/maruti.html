@@ -207,6 +207,7 @@ details.tbl td:first-child,details.tbl th:first-child{text-align:left}
     <button data-v="live" class="on"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Live</button>
     <button data-v="money"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6M12 6v2m0 9v1.5"/></svg>Money</button>
     <button data-v="mix"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>Breakdown</button>
+    <button data-v="engage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Engage</button>
     <button data-v="limits"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>Limits</button>
     <button data-v="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
   </nav>
@@ -290,6 +291,30 @@ details.tbl td:first-child,details.tbl th:first-child{text-align:left}
       <div class="card" style="--i:5"><h3>Top students by spend</h3><div class="bars" id="bUser"></div></div>
       <div class="card" style="--i:6"><h3>Failures</h3><div id="bErr" class="note"></div></div>
     </div>
+  </section>
+
+  <!-- ENGAGEMENT -->
+  <section class="view" id="v-engage">
+    <div class="card" style="--i:0;margin-bottom:14px"><h3>Window</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap" id="engRange">
+        <button class="btn ghost" data-d="1">24 h</button><button class="btn ghost" data-d="7">7 days</button>
+        <button class="btn" data-d="30">30 days</button><button class="btn ghost" data-d="365">1 year</button></div>
+      <p class="note" style="margin-top:10px">Anonymous — time per screen and feature use only. No recording, location or contacts.</p>
+    </div>
+    <div class="grid g4">
+      <div class="card tile" style="--i:1"><h3>Sessions</h3><div class="v num" id="eSessions">0</div><div class="s">visits in this window</div></div>
+      <div class="card tile" style="--i:2"><h3>Median time / session</h3><div class="v num" id="eMedian">0</div><div class="s num" id="eAvg">avg 0</div></div>
+      <div class="card tile" style="--i:3"><h3>Total engaged time</h3><div class="v num" id="eTotal">0</div><div class="s">across all students</div></div>
+      <div class="card tile" style="--i:4"><h3>Busiest screen</h3><div class="v num" id="eTop" style="font-size:20px">–</div><div class="s" id="eTopS"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card" style="--i:5"><h3>Time spent per screen</h3><div class="bars" id="eScreens"></div></div>
+      <div class="card" style="--i:6"><h3>Features used</h3><div class="bars" id="eFeatures"></div></div>
+      <div class="card" style="--i:7"><h3>Time per subject</h3><div class="bars" id="eTopics"></div></div>
+      <div class="card" style="--i:8"><h3>Practice funnel</h3><div class="bars" id="eFunnel"></div>
+        <p class="note">Of students who generated a set, how many went on to try, upload and review.</p></div>
+    </div>
+    <div class="card" style="--i:9;margin-top:14px"><h3>Daily active students</h3><div class="cols" id="eDaily"></div></div>
   </section>
 
   <!-- LIMITS -->
@@ -376,12 +401,12 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('.btn
   b.appendChild(sp); setTimeout(() => sp.remove(), 650); });
 
 /* ── tabs with sliding pill + swipe ── */
-const views = ['live', 'money', 'mix', 'limits', 'more'];
+const views = ['live', 'money', 'mix', 'engage', 'limits', 'more'];
 function movePill() { const b = $('#tabs button.on'), p = $('#pill'); if (!b) return; p.style.left = b.offsetLeft + 'px'; p.style.width = b.offsetWidth + 'px'; }
 function go(v) { $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $$('#v-' + v + ' .card').forEach(c => { c.style.animation = 'none'; c.offsetHeight; c.style.animation = ''; });
-  movePill(); buzz(8); try { localStorage.setItem('maruti.tab', v); } catch (e) {} render(); }
+  movePill(); buzz(8); try { localStorage.setItem('maruti.tab', v); } catch (e) {} render(); if (v === 'engage') loadEngagement(); }
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.v));
 addEventListener('resize', movePill);
 let sx = null, sy = null;
@@ -446,13 +471,14 @@ function spark() {
 }
 
 /* ── column chart with hover tooltip ── */
-function cols(el, rows, label, valueKey = 'usd') {
+function cols(el, rows, label, valueKey = 'usd', mode = 'money') {
   const W = 600, H = 180, pad = 26, n = rows.length;
-  if (!n) { el.innerHTML = '<div class="empty">No spend in this window yet.</div>'; return; }
+  if (!n) { el.innerHTML = '<div class="empty">Nothing in this window yet.</div>'; return; }
+  const axis = mode === 'count' ? (t => Math.round(t)) : (t => usd(t, t < .01 ? 4 : 2));
   const mx = Math.max(...rows.map(r => r[valueKey]), 1e-9), bw = (W - pad) / n, gap = Math.min(4, bw * .25);
   const ticks = [0, mx / 2, mx];
   let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">`;
-  ticks.forEach(t => { const y = H - 18 - (t / mx) * (H - 30); s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/><text x="${pad - 4}" y="${y + 3}" fill="var(--ink3)" font-size="9" text-anchor="end">${t ? usd(t, t < .01 ? 4 : 2) : '0'}</text>`; });
+  ticks.forEach(t => { const y = H - 18 - (t / mx) * (H - 30); s += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/><text x="${pad - 4}" y="${y + 3}" fill="var(--ink3)" font-size="9" text-anchor="end">${t ? axis(t) : '0'}</text>`; });
   rows.forEach((r, i) => { const hh = Math.max(r[valueKey] > 0 ? 2 : 0, (r[valueKey] / mx) * (H - 30)), x = pad + i * bw + gap / 2;
     s += `<rect class="c" data-i="${i}" x="${x}" y="${H - 18 - hh}" width="${Math.max(1, bw - gap)}" height="${hh}" rx="${Math.min(4, (bw - gap) / 2)}" fill="var(--s1)"/>`;
     s += `<rect data-i="${i}" x="${pad + i * bw}" y="0" width="${bw}" height="${H - 18}" fill="transparent"/>`;
@@ -461,7 +487,10 @@ function cols(el, rows, label, valueKey = 'usd') {
   el.innerHTML = s;
   const tip = $('#tip');
   el.querySelectorAll('rect[data-i]').forEach(rc => {
-    const show = ev => { const r = rows[+rc.dataset.i]; tip.innerHTML = `<b class="num">${usd(r.usd)} · ${inr(r.usd)}</b>${esc(r.full || r.lbl)} · ${r.n} calls · ${big(r.tok)} tokens`;
+    const show = ev => { const r = rows[+rc.dataset.i];
+      tip.innerHTML = mode === 'count'
+        ? `<b class="num">${r.n} students</b>${esc(r.full || r.lbl)} · ${dur(r.tok)} engaged`
+        : `<b class="num">${usd(r.usd)} · ${inr(r.usd)}</b>${esc(r.full || r.lbl)} · ${r.n} calls · ${big(r.tok)} tokens`;
       const x = (ev.touches ? ev.touches[0].clientX : ev.clientX), y = (ev.touches ? ev.touches[0].clientY : ev.clientY);
       tip.style.left = Math.min(innerWidth - 230, Math.max(8, x - 90)) + 'px'; tip.style.top = (y - 66) + 'px'; tip.classList.add('on');
       el.querySelectorAll('rect.c').forEach(c => c.style.opacity = c.dataset.i === rc.dataset.i ? 1 : .45); };
@@ -598,6 +627,30 @@ $('#probeBtn').onclick = $('#credBtn').onclick = async () => { $('#credTxt').tex
 $('#bkNow').onclick = async () => { try { await api('/maruti/api/backup', {method: 'POST'}); toast('✓ Backed up'); loadSummary(); } catch (e) { toast('⚠️ ' + e.message); } };
 $('#logout').onclick = async () => { await fetch('/maruti/api/logout', {method: 'POST'}); location.reload(); };
 $$('#rangeBtns button').forEach(b => b.onclick = () => { S.days = +b.dataset.d; $$('#rangeBtns button').forEach(x => x.className = 'btn ' + (x === b ? '' : 'ghost')); loadSummary(); });
+
+/* ── engagement ── */
+const dur = s => { s = Math.round(+s || 0); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : (s / 3600).toFixed(1) + 'h'; };
+S.engDays = 30;
+const SCREEN_IC = { Home: '🏠', Questions: '📝', Analysis: '🔍', Profile: '🧬', History: '📜', Solution: '📖', Surveys: '🗳️', Other: '•' };
+const FEAT_LABEL = { hint: '💡 Hints', quick_check: '⌨️ Typed checks', full_solution: '📖 Full solutions', upload: '📸 Photo uploads', generate: '✨ Generate set', smart_practice: '🎯 Smart practice', regrade: '✏️ Re-grades', reveal_answer: '👁️ Reveal answer' };
+async function loadEngagement() {
+  let d; try { d = await api('/maruti/api/engagement?days=' + S.engDays); } catch (e) { return; }
+  tween($('#eSessions'), d.sessions, v => Math.round(v));
+  $('#eMedian').textContent = dur(d.median_session_s); $('#eAvg').textContent = 'avg ' + dur(d.avg_session_s);
+  $('#eTotal').textContent = dur(d.total_seconds);
+  const top = d.by_screen[0]; $('#eTop').textContent = top ? (SCREEN_IC[top.name] || '') + ' ' + top.name : '–';
+  $('#eTopS').textContent = top ? dur(top.secs) + ' total' : '';
+  bars($('#eScreens'), d.by_screen.map(r => ({ k: (SCREEN_IC[r.name] || '') + ' ' + r.name, val: r.secs, tip: r.sessions + ' sessions' })), dur, true);
+  bars($('#eFeatures'), d.by_feature.map(r => ({ k: FEAT_LABEL[r.name] || r.name, val: r.uses, tip: r.sessions + ' students' })), v => Math.round(v) + '×', true);
+  bars($('#eTopics'), d.by_topic.map(r => ({ k: r.subject, val: r.secs })), dur);
+  const f0 = (d.funnel[0] || [, 0])[1] || 1;
+  bars($('#eFunnel'), d.funnel.map(([k, n]) => ({ k, val: n, tip: Math.round(100 * n / f0) + '% of generators' })), v => Math.round(v));
+  const byD = Object.fromEntries((d.daily || []).map(r => [r.d, r])), dys = [];
+  for (let i = Math.min(S.engDays, 30) - 1; i >= 0; i--) { const t = new Date(Date.now() - i * 86400000), key = t.toISOString().slice(0, 10), r = byD[key] || {};
+    dys.push({ lbl: t.getDate() + '/' + (t.getMonth() + 1), full: t.toDateString(), usd: r.sessions || 0, n: r.sessions || 0, tok: Math.round(r.secs || 0) }); }
+  cols($('#eDaily'), dys, 'Daily active students', 'usd', 'count');
+}
+$$('#engRange button').forEach(b => b.onclick = () => { S.engDays = +b.dataset.d; $$('#engRange button').forEach(x => x.className = 'btn ' + (x === b ? '' : 'ghost')); loadEngagement(); });
 let deferred; addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#install').hidden = false; });
 $('#install').onclick = async () => { if (!deferred) return; deferred.prompt(); deferred = null; $('#install').hidden = true; };
 

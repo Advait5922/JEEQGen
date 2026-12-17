@@ -124,6 +124,14 @@ async def api_summary(request: Request, days: int = 30):
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/maruti/api/engagement")
+async def api_engagement(request: Request, days: int = 30):
+    _need_owner(request)
+    from web import engagement
+    return JSONResponse(await asyncio.to_thread(engagement.summary, max(1, min(days, 365))),
+                        headers={"Cache-Control": "no-store"})
+
+
 @router.get("/maruti/api/live")
 async def api_live(request: Request, after: int = 0):
     _need_owner(request)

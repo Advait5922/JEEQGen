@@ -66,6 +66,12 @@ Notes for a public instance
 ## Benchmark results
 See [`eval/RESULTS.md`](eval/RESULTS.md): default setup (gpt-5.4-mini) – 23/24 verdicts, 0 correct solutions marked wrong, 0 wrong solutions passed.
 
+## Run it cheap (local / open models)
+JEEQGen speaks the OpenAI API, so it also talks to a model you host. Set `LLM_PROVIDER=lmstudio` (LM Studio /
+Ollama / vLLM on your own machine) or `LLM_PROVIDER=custom` with a cheap open-model host. See
+[`finetune/`](finetune/README.md) to distil JEEQGen's verified pipeline into a small local model and drop the
+per-question cost to near zero. Pick the model per role live in Maruti -> Settings -> AI models.
+
 ## Maruti – the owner's monitor (`/maruti`)
 A private, installable phone app (PWA, "Add to Home screen") that only opens with `JEEQGEN_ADMIN_KEY`.
 * **Live:** spend today in $ and ₹, gauges against your caps, every AI call as it happens (feature, pipeline stage, student, model, tokens, cost, latency).

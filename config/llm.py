@@ -46,8 +46,15 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 _LLM_TIMEOUT     = float(os.getenv("LLM_TIMEOUT", "90"))
 _LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
 
+# A local OpenAI-compatible server (LM Studio, llama.cpp, Ollama, vLLM) needs no key - just a reachable URL.
+# Point JEEQGEN at it with LLM_PROVIDER=lmstudio (or local) and LMSTUDIO_BASE_URL=http://<host>:1234/v1.
+LMSTUDIO_BASE_URL = os.getenv("LMSTUDIO_BASE_URL") or os.getenv("LOCAL_BASE_URL") or "http://localhost:1234/v1"
+
 _override = (os.getenv("LLM_PROVIDER", "").strip().lower() or None)
-_have = {"openai": bool(OPENAI_API_KEY), "gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY)}
+if _override == "local":
+    _override = "lmstudio"
+_have = {"openai": bool(OPENAI_API_KEY), "gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY),
+         "lmstudio": True}
 
 if _override in _have and _have[_override]:
     _use = _override
@@ -64,7 +71,18 @@ else:
         "Set OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY in your environment or .env file."
     )
 
-if _use == "groq":
+if _use == "lmstudio":
+    openai_client = OpenAI(
+        api_key=os.getenv("LMSTUDIO_API_KEY", "lm-studio"), base_url=LMSTUDIO_BASE_URL,
+        timeout=float(os.getenv("LLM_TIMEOUT", "600")), max_retries=_LLM_MAX_RETRIES,   # local models are slower
+    )
+    # These are placeholders; set the exact model ids your LM Studio server reports (GET /v1/models),
+    # e.g. LLM_REASONING="qwen2.5-math-7b-instruct". One model for every role is fine to start.
+    _lm = os.getenv("LOCAL_MODEL", "local-model")
+    LLM_REASONING = os.getenv("LLM_REASONING", _lm)
+    LLM_FAST      = os.getenv("LLM_FAST",      _lm)
+    LLM_VISION    = os.getenv("LLM_VISION",    os.getenv("LOCAL_VISION_MODEL", _lm))
+elif _use == "groq":
     openai_client = OpenAI(
         api_key=GROQ_API_KEY, base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
         timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES,
@@ -115,10 +133,11 @@ def role_model(role: str) -> str:
 # (a cheap host like OpenRouter/Together/DeepInfra/Fireworks, or your own fine-tuned model behind vLLM/TGI).
 _BASES = {"openai": None, "groq": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
           "gemini": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
-          "local": os.getenv("LOCAL_BASE_URL", os.getenv("LMSTUDIO_BASE_URL", "http://localhost:1234/v1")),
+          "local": LMSTUDIO_BASE_URL, "lmstudio": LMSTUDIO_BASE_URL,
           "custom": os.getenv("CUSTOM_BASE_URL", "")}
 _KEYS = {"openai": OPENAI_API_KEY, "groq": GROQ_API_KEY, "gemini": GEMINI_API_KEY,
-         "local": os.getenv("LOCAL_API_KEY", "lm-studio"),          # LM Studio ignores the key, but the client needs one
+         "local": os.getenv("LMSTUDIO_API_KEY", "lm-studio"),       # LM Studio ignores the key, but the client needs one
+         "lmstudio": os.getenv("LMSTUDIO_API_KEY", "lm-studio"),
          "custom": os.getenv("CUSTOM_API_KEY", "x")}
 _clients = {_use: openai_client}
 _clients_lock = threading.Lock()

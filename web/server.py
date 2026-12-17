@@ -89,10 +89,11 @@ templates.env.filters["display"] = _display
 COOKIE = "jeeqgen_session"
 
 # ── usage metering + Maruti (owner's monitor) ───────────────────────────────
-from web import metering, backup                      # noqa: E402
+from web import metering, backup, engagement          # noqa: E402
 from web.maruti import router as maruti_router        # noqa: E402
 
 metering.init()
+engagement.init()
 backup.start(DATA_DIR)
 app.include_router(maruti_router)
 
@@ -831,6 +832,23 @@ async def survey_submit(request: Request, kind: str):
     if not isinstance(payload, dict) or len(json.dumps(payload)) > 40000:
         raise HTTPException(status_code=400, detail="Invalid response")
     return {"ok": True, "id": save_survey_response(kind, payload)}
+
+
+@app.post("/api/track")
+async def track(request: Request):
+    """Anonymous engagement beacon (time per screen, feature counts). No PII; see web/engagement.py."""
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False}, status_code=204)
+    if not isinstance(payload, dict) or len(json.dumps(payload)) > 8000:
+        return JSONResponse({"ok": False}, status_code=204)
+    session = _get_username(request) or str(payload.get("sid") or "anon")[:64]
+    try:
+        n = engagement.record(session, payload)
+    except Exception:
+        n = 0
+    return JSONResponse({"ok": True, "n": n})
 
 
 @app.get("/survey-results")
