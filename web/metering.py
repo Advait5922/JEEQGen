@@ -299,14 +299,15 @@ def _agg(c, where: str, args: tuple) -> dict:
     r = c.execute(f"""SELECT COUNT(*) n, COALESCE(SUM(ok),0) ok, COALESCE(SUM(prompt_tokens),0) pt,
         COALESCE(SUM(cached_tokens),0) cached, COALESCE(SUM(completion_tokens),0) ct,
         COALESCE(SUM(reasoning_tokens),0) rt, COALESCE(SUM(cost_usd),0) usd, COALESCE(AVG(latency_ms),0) lat,
-        COUNT(DISTINCT NULLIF(user,'')) users FROM usage_events WHERE {where}""", args).fetchone()
+        COUNT(DISTINCT CASE WHEN user NOT IN ('', 'maruti') THEN user END) users FROM usage_events WHERE {where}""", args).fetchone()
     return dict(r)
 
 
 def _group(c, col: str, since: float, limit: int = 12) -> list:
+    extra = "AND user NOT IN ('', 'maruti')" if col == "user" else ""
     return [dict(r) for r in c.execute(f"""SELECT {col} k, COUNT(*) n, COALESCE(SUM(cost_usd),0) usd,
         COALESCE(SUM(prompt_tokens),0) pt, COALESCE(SUM(completion_tokens),0) ct, COALESCE(SUM(1-ok),0) errors,
-        COALESCE(AVG(latency_ms),0) lat, COUNT(DISTINCT NULLIF(req,'')) actions FROM usage_events WHERE ts>=? GROUP BY {col} ORDER BY usd DESC, n DESC LIMIT ?""",
+        COALESCE(AVG(latency_ms),0) lat, COUNT(DISTINCT NULLIF(req,'')) actions FROM usage_events WHERE ts>=? {extra} GROUP BY {col} ORDER BY usd DESC, n DESC LIMIT ?""",
         (since, limit))]
 
 
@@ -369,4 +370,4 @@ def live(after_id: int = 0) -> dict:
     last5 = [e for e in _recent if e["ts"] >= now - 300]
     return {"events": evs, "day_usd": day_usd, "month_usd": month_usd, "credit": credit, "now": now,
             "calls_5m": len(last5), "usd_5m": sum(e["cost_usd"] for e in last5),
-            "users_5m": len({e["user"] for e in last5 if e["user"]})}
+            "users_5m": len({e["user"] for e in last5 if e["user"] and e["user"] != "maruti"})}

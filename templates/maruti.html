@@ -486,7 +486,7 @@ function render() {
   S.fx = d.settings.usd_inr || 95;
   const L = d.limits;
   tween($('#todayUsd'), d.today.usd, v => usd(v)); tween($('#todayInr'), d.today.usd, v => inr(v));
-  $('#todayCalls').textContent = d.today.n + ' calls';
+  $('#todayCalls').textContent = d.today.n + (d.today.n === 1 ? ' call' : ' calls');
   gauge($('#gDay'), L.day_usd, L.daily_usd_cap, 'today'); gauge($('#gMonth'), L.month_usd, L.monthly_usd_cap, 'this month');
   $('#stuOn').textContent = d.students ? d.students.online_10m : '–';
   $('#stuTot').textContent = d.students ? `online · ${d.students.active_24h} today · ${d.students.total} ever` : '';
@@ -557,7 +557,7 @@ async function loadLive() {
     renderFeed(S.lastId && feedEvents.length > fresh.length ? fresh : null); if (S.lastId) buzz(4); }
   else if (!feedEvents.length) renderFeed();
   spark();
-  tween($('#c5'), d.calls_5m, v => Math.round(v)); $('#u5').textContent = usd(d.usd_5m) + ' · ' + d.users_5m + ' students';
+  tween($('#c5'), d.calls_5m, v => Math.round(v)); $('#u5').textContent = usd(d.usd_5m) + ' · ' + d.users_5m + (d.users_5m === 1 ? ' student' : ' students');
   tween($('#jobs'), d.jobs_running, v => Math.round(v));
   if (S.sum) { S.sum.today.usd = d.day_usd; S.sum.limits.day_usd = d.day_usd; S.sum.limits.month_usd = d.month_usd;
     tween($('#todayUsd'), d.day_usd, v => usd(v)); tween($('#todayInr'), d.day_usd, v => inr(v));

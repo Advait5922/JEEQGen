@@ -299,4 +299,8 @@ def chat(
             if "invalid_api_key" in msg or "incorrect api key" in msg or "401" in msg[:40]:
                 break
             time.sleep(min(2 ** attempt, 6))
+    lm = str(last).lower() if last else ""
+    if "insufficient_quota" in lm or "no credits remaining" in lm or "exceeded your current quota" in lm:
+        raise BudgetExceeded("JEEQGen's AI is taking a short break (the owner's AI credit ran out). "
+                             "Nothing you did is lost - please try again a little later.")
     raise last if last else RuntimeError("chat failed")
