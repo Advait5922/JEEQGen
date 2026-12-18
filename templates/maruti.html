@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Maruti">
+<meta name="apple-mobile-web-app-title" content="Work Console">
 <link rel="manifest" href="/maruti/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/maruti/apple-touch-icon.png">
 <link rel="icon" href="/static/maruti/icon-192.png">
-<title>Maruti · JEEQGen monitor</title>
+<title>Work Console · JEEQGen monitor</title>
 <style>
 :root{
   --bg:#090b12;--surface:#151a24;--surface2:#1b2130;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
@@ -201,7 +201,7 @@ table.acts tr.err td:last-child{color:#ff8a8a}
 <section class="login" id="login" hidden>
   <form class="card lcard" id="loginForm" autocomplete="off">
     <div class="orbit"><img src="/static/maruti/icon-192.png" alt=""></div>
-    <h1>Maruti</h1>
+    <h1>Work Console</h1>
     <p>Owner's monitor for JEEQGen</p>
     <div class="in" style="margin-bottom:12px"><span>🔑</span><input id="key" type="password" placeholder="Admin key" autocomplete="current-password" required></div>
     <button class="btn" style="width:100%" type="submit">Unlock</button>
@@ -212,7 +212,7 @@ table.acts tr.err td:last-child{color:#ff8a8a}
 <!-- ───────── app ───────── -->
 <div class="app" id="app" hidden>
   <header class="top">
-    <div class="brand"><img src="/static/maruti/icon-192.png" alt=""><div>Maruti<small>JEEQGen · <span id="upd">connecting…</span></small></div></div>
+    <div class="brand"><img src="/static/maruti/icon-192.png" alt=""><div>Work Console<small>JEEQGen · <span id="upd">connecting…</span></small></div></div>
     <button class="status" id="credBtn" title="Check OpenAI credit now"><span class="dot" id="credDot"></span><span id="credTxt">Credit: checking</span></button>
   </header>
 
@@ -263,7 +263,7 @@ table.acts tr.err td:last-child{color:#ff8a8a}
         <div class="tile"><div class="v num" id="remUsd">Not set</div><div class="s num" id="remInr"></div></div>
         <div class="drain"><i id="drain"></i></div>
         <div class="num" id="balDays" style="font-size:13px;color:var(--goodtx);margin:4px 0 2px"></div>
-        <div class="note num" id="remNote">Enter the balance shown on your provider's dashboard (DeepInfra → Billing); Maruti subtracts what JEEQGen spends on that provider after you set it.</div>
+        <div class="note num" id="remNote">Enter the balance shown on your provider's dashboard (DeepInfra → Billing); Work Console subtracts what JEEQGen spends on that provider after you set it.</div>
         <div style="display:flex;gap:8px;margin-top:10px"><div class="in" style="flex:1"><span>$</span><input id="balIn" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 4.99"></div><button class="btn" id="balSave">Set</button></div>
       </div>
     </div>
@@ -537,7 +537,7 @@ function credit(c) {
   $('#credDot').className = 'dot ' + dot; $('#credTxt').textContent = txt;
   $('#credBig').innerHTML = `<div class="v"><span class="chip ${cls}" style="font-size:15px;padding:6px 12px">${dot === 'live' ? '✓' : '!'} ${txt}</span></div>`;
   $('#credNote').innerHTML = (c.checked_at ? `Last checked ${ago(c.checked_at)}. ` : '') + (c.status === 'exhausted' ? '<b>Students can\'t use AI features until you add credit</b> at platform.openai.com → Settings → Billing. ' : '') +
-    'OpenAI doesn\'t share your exact remaining credit with an API key, so the balance on the right is tracked by Maruti.';
+    'OpenAI doesn\'t share your exact remaining credit with an API key, so the balance on the right is tracked by Work Console.';
 }
 
 /* ── main render ── */
