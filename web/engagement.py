@@ -8,7 +8,7 @@ Privacy by design (this is the ONLY user-monitoring JEEQGen does):
   * The browser sends only aggregates: seconds of *engaged* time per screen (paused when the tab is
     hidden) and counts of feature uses. A short notice + one-tap opt-out is shown on first visit.
 
-Everything lands in the same usage DB and is read by Maruti's Engagement tab.
+Everything lands in the same usage DB and is read by Work Console's Engagement tab.
 """
 import json
 import time

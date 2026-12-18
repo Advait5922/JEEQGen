@@ -88,7 +88,7 @@ templates.env.filters["display"] = _display
 
 COOKIE = "jeeqgen_session"
 
-# ── usage metering + Maruti (owner's monitor) ───────────────────────────────
+# ── usage metering + Work Console (owner's monitor) ───────────────────────────────
 from web import metering, backup, engagement          # noqa: E402
 from web import trial as trial_mod                     # noqa: E402  (live-trial gating)
 from web.maruti import router as maruti_router        # noqa: E402

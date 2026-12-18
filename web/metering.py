@@ -1,16 +1,16 @@
 """
-Usage metering, money, limits - the data behind the Maruti monitor.
+Usage metering, money, limits - the data behind the Work Console monitor.
 
 Every model call (success or failure) becomes one row in usage.db:
     who (user), what (operation, e.g. "Grade photo"), where (stage, e.g. "Read handwriting"),
     model, tokens (input / cached / output / reasoning), cost in USD, latency, error.
 
-Costs are computed from a per-model price table (USD per 1M tokens, editable in Maruti).
-Limits (all optional, editable live in Maruti): pause switch, daily $ cap, monthly $ cap,
+Costs are computed from a per-model price table (USD per 1M tokens, editable in Work Console).
+Limits (all optional, editable live in Work Console): pause switch, daily $ cap, monthly $ cap,
 per-student daily $ cap. They are enforced *before* each call via config.llm.LIMIT_GUARDS.
 
 Honest caveat surfaced in the UI: OpenAI exposes no "remaining credit" endpoint for a normal
-API key. Remaining credit = the balance you type in Maruti minus what JEEQGen spent since then;
+API key. Remaining credit = the balance you type in Work Console minus what JEEQGen spent since then;
 the real org-wide bill comes from OpenAI's Costs API when an OPENAI_ADMIN_KEY is configured.
 """
 import json
@@ -46,7 +46,7 @@ DEFAULT_SETTINGS = {
     "daily_usd_cap": 3.00,          # whole app, per UTC day
     "monthly_usd_cap": 15.00,       # whole app, per calendar month (UTC)
     "user_daily_usd_cap": 1.00,     # one student, per UTC day (a JEE Advanced set costs ~$0.30 with gpt-5.4)
-    "alert_pct": 80,                # Maruti turns amber above this share of a cap
+    "alert_pct": 80,                # Work Console turns amber above this share of a cap
     "balance_usd": None,            # prepaid balance you saw on the provider's dashboard ...
     "balance_set_at": None,         # ... and when (ISO). Remaining = balance - spend since then
     "balance_provider": "",         # which provider that balance belongs to (so only its spend is subtracted)
@@ -57,7 +57,7 @@ DEFAULT_SETTINGS = {
     "auditor_model": "",            # "" = server default (LLM_AUDITOR)
 }
 
-OPERATIONS = {   # request path prefix -> operation name shown in Maruti
+OPERATIONS = {   # request path prefix -> operation name shown in Work Console
     "/generate": "Generate set", "/smart-practice": "Smart practice", "/submit-solution": "Grade photo",
     "/regrade": "Re-grade", "/solve-detailed": "Worked solution", "/solve": "Worked solution",
     "/quick-check": "Typed-answer check", "/hint": "Hint", "/maruti/api/probe": "Credit probe",
@@ -322,7 +322,7 @@ def openai_org_costs(days: int = 30) -> dict | None:
     return data
 
 
-# ── read side for Maruti ─────────────────────────────────────────────────────
+# ── read side for Work Console ─────────────────────────────────────────────────────
 
 def _agg(c, where: str, args: tuple) -> dict:
     r = c.execute(f"""SELECT COUNT(*) n, COALESCE(SUM(ok),0) ok, COALESCE(SUM(prompt_tokens),0) pt,
