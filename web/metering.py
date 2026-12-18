@@ -39,6 +39,7 @@ DEFAULT_PRICES = {
     "Qwen/Qwen2.5-72B-Instruct": [0.36, 0.36, 0.40],
     "Qwen/Qwen2.5-VL-32B-Instruct": [0.20, 0.20, 0.60],
     "Qwen/Qwen2.5-7B-Instruct": [0.04, 0.04, 0.10],
+    "deepseek-ai/DeepSeek-V3": [0.32, 0.32, 0.89],   # strong question writer/auditor
 }
 DEFAULT_SETTINGS = {
     "paused": False,
