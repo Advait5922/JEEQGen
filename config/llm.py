@@ -127,10 +127,15 @@ LLM_PROVIDER = _use
 # Question writing and question auditing can use a stronger model than grading (see eval/RESULTS.md).
 # Writer (eval/gen_eval.py, first-pass pass rate under the strict auditor): gpt-5.4-mini 0-1/9, gpt-5.4 1-3/9,
 # gpt-5.5 0-4/9 at ~5x gpt-5.4's cost. gpt-5.4 is the default; switch live in Maruti -> Settings -> AI models.
-LLM_GENERATOR = os.getenv("LLM_GENERATOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+# On the cheap "custom" (DeepInfra) provider the reasoning default (Qwen2.5-72B) writes weak,
+# easy questions. Question WRITING and AUDITING are low-frequency and quality-critical, so there
+# they default to DeepSeek-V3 (JSON-capable, ~GPT-4-class, still ~$0.32/$0.89 per 1M) — grading
+# and vision stay on the cheaper LLM_REASONING/LLM_VISION. Override live in Maruti -> AI models.
+_STRONG_WRITER = "deepseek-ai/DeepSeek-V3" if LLM_PROVIDER == "custom" else LLM_REASONING
+LLM_GENERATOR = os.getenv("LLM_GENERATOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else _STRONG_WRITER)
 # Auditor (contradiction / impossible-data check, eval/audit_eval.py): gpt-5.4 caught 5/5 broken live questions with
 # 0/5 false alarms at ~$0.009 per question (gpt-5.5: same accuracy, 5x the price; gpt-5.4-mini: 4-5/5).
-LLM_AUDITOR = os.getenv("LLM_AUDITOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+LLM_AUDITOR = os.getenv("LLM_AUDITOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else _STRONG_WRITER)
 
 MODEL_ROUTER: dict = {}       # live overrides set from Maruti: {"generator": "gpt-5.5", "auditor": "gpt-5.4"}
 
