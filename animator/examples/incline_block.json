@@ -1,0 +1,179 @@
+{
+ "question": "A block of mass 2 kg is released from rest at the top of a rough incline of inclination 30° and length 5 m. The coefficient of kinetic friction is 0.2. Find the speed of the block at the bottom of the incline and the time it takes. (g = 10 m/s²)",
+ "title": "Block sliding down a rough incline",
+ "subject": "physics",
+ "view": "front",
+ "objects": [
+  {
+   "id": "ramp",
+   "type": "incline",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "angle": 30,
+   "size": 5,
+   "color": "grey",
+   "label": "μ = 0.2"
+  },
+  {
+   "id": "block",
+   "type": "box",
+   "pos": [
+    1.74,
+    0,
+    2.817
+   ],
+   "dims": [
+    0.6,
+    0.6,
+    0.6
+   ],
+   "rot": [
+    0,
+    -30,
+    0
+   ],
+   "color": "orange",
+   "label": "2 kg"
+  },
+  {
+   "id": "len",
+   "type": "dimension",
+   "from": [
+    -2.5,
+    -0.9,
+    0.05
+   ],
+   "to": [
+    2.5,
+    -0.9,
+    2.887
+   ],
+   "label": "5 m"
+  },
+  {
+   "id": "g",
+   "type": "arrow",
+   "from": [
+    1.74,
+    -0.95,
+    2.817
+   ],
+   "to": [
+    1.74,
+    -0.95,
+    1.6170000000000002
+   ],
+   "color": "red",
+   "label": "mg"
+  },
+  {
+   "id": "fr",
+   "type": "arrow",
+   "from": [
+    1.74,
+    -0.95,
+    2.817
+   ],
+   "to": [
+    2.519,
+    -0.95,
+    3.267
+   ],
+   "color": "cyan",
+   "label": "friction"
+  },
+  {
+   "id": "v",
+   "type": "arrow",
+   "from": [
+    -2.3,
+    -0.95,
+    0.485
+   ],
+   "to": [
+    -3.512,
+    -0.95,
+    -0.215
+   ],
+   "color": "yellow",
+   "label": "v = ?"
+  }
+ ],
+ "beats": [
+  {
+   "say": "Here is a rough incline, thirty degrees steep and five metres long, with friction coefficient zero point two.",
+   "show": [
+    "ramp",
+    "len"
+   ],
+   "camera": "orbit"
+  },
+  {
+   "say": "A two kilogram block starts from rest at the very top.",
+   "show": [
+    "block",
+    "g",
+    "fr"
+   ],
+   "do": [
+    {
+     "act": "pulse",
+     "id": "block"
+    }
+   ],
+   "camera": "hold"
+  },
+  {
+   "say": "Now it slides all the way down, with friction pulling back.",
+   "do": [
+    {
+     "act": "hide",
+     "id": "g"
+    },
+    {
+     "act": "hide",
+     "id": "fr"
+    },
+    {
+     "act": "along",
+     "id": "block",
+     "points": [
+      [
+       1.74,
+       0,
+       2.817
+      ],
+      [
+       -1.91,
+       0,
+       0.71
+      ]
+     ]
+    }
+   ],
+   "camera": "hold"
+  },
+  {
+   "say": "Find its speed at the bottom, and the time it takes.",
+   "show": [
+    "v"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "v"
+    },
+    {
+     "act": "pulse",
+     "id": "v"
+    }
+   ],
+   "camera": "zoom",
+   "target": "v"
+  }
+ ],
+ "goal": "Speed at the bottom and time taken"
+}

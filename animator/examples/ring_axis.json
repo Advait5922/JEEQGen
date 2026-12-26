@@ -1,0 +1,175 @@
+{
+ "question": "A thin ring of radius R carries a charge Q distributed uniformly. A point charge q (same sign as Q) is placed on the axis of the ring at a distance x from its centre. Find the magnitude and direction of the electrostatic force on q.",
+ "title": "Charged ring: force on a charge on its axis",
+ "subject": "physics",
+ "view": "front",
+ "objects": [
+  {
+   "id": "axes",
+   "type": "axes",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "size": 2.2,
+   "labels": [
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": "ring",
+   "type": "ring",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "size": 1.6,
+   "rot": [
+    0,
+    90,
+    0
+   ],
+   "color": "blue",
+   "label": "Q, radius R"
+  },
+  {
+   "id": "R",
+   "type": "dimension",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    0,
+    0,
+    1.6
+   ],
+   "label": "R"
+  },
+  {
+   "id": "xaxis",
+   "type": "line",
+   "from": [
+    -2,
+    0,
+    0
+   ],
+   "to": [
+    5,
+    0,
+    0
+   ],
+   "color": "grey",
+   "dashed": true,
+   "label": ""
+  },
+  {
+   "id": "q",
+   "type": "charge",
+   "pos": [
+    3.2,
+    0,
+    0
+   ],
+   "sign": "+",
+   "size": 0.22,
+   "label": "q"
+  },
+  {
+   "id": "x",
+   "type": "dimension",
+   "from": [
+    0,
+    0,
+    -0.6
+   ],
+   "to": [
+    3.2,
+    0,
+    -0.6
+   ],
+   "label": "x"
+  },
+  {
+   "id": "F",
+   "type": "arrow",
+   "from": [
+    3.2,
+    0,
+    0
+   ],
+   "to": [
+    4.6,
+    0,
+    0
+   ],
+   "color": "yellow",
+   "label": "F = ?"
+  }
+ ],
+ "beats": [
+  {
+   "say": "A thin ring of radius R carries charge Q, spread evenly.",
+   "show": [
+    "axes",
+    "ring",
+    "R"
+   ],
+   "do": [
+    {
+     "act": "spin",
+     "id": "ring",
+     "axis": "x",
+     "turns": 0.5
+    }
+   ],
+   "camera": "orbit"
+  },
+  {
+   "say": "A small positive charge q sits on its axis, a distance x from the centre.",
+   "show": [
+    "xaxis",
+    "q",
+    "x"
+   ],
+   "do": [
+    {
+     "act": "pulse",
+     "id": "q"
+    }
+   ],
+   "camera": "hold"
+  },
+  {
+   "say": "The sideways pushes from the ring cancel by symmetry.",
+   "show": [],
+   "do": [],
+   "camera": "iso"
+  },
+  {
+   "say": "Find the net force on q: its magnitude and its direction.",
+   "show": [
+    "F"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "F"
+    },
+    {
+     "act": "pulse",
+     "id": "F"
+    }
+   ],
+   "camera": "zoom",
+   "target": "q",
+   "caption": "Find the net force on q (magnitude and direction)"
+  }
+ ],
+ "goal": "Net force on q: magnitude and direction"
+}

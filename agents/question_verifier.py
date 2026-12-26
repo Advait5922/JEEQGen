@@ -18,7 +18,8 @@ from typing import Dict, List
 
 from config.llm import chat, LLM_REASONING, LLM_AUDITOR, role_model
 from agents.blueprint import solve_with_consensus
-from prompts.qa import RUBRIC_SYSTEM, LEVEL_SPEC, CONSISTENCY_SYSTEM
+from prompts.qa import RUBRIC_SYSTEM, LEVEL_SPEC, CONSISTENCY_SYSTEM, VALIDITY_SYSTEM
+from agents import difficulty as diff
 
 _OK_LEVELS = {
     "JEE Mains":    {"mains"},
@@ -60,6 +61,45 @@ def consistency_audit(question: str, goal: str, subject: str) -> dict:
         return {}
 
 
+def validity_enabled() -> bool:
+    return os.getenv("JEEQGEN_VALIDITY_CHECK", "1").strip().lower() not in {"0", "false", "no"}
+
+
+def validity_audit(question: str, goal: str, subject: str, ref: dict) -> dict:
+    """Does the agreed reference answer rest on an approximation the question does not grant?"""
+    if not ref.get("parts") or not validity_enabled():
+        return {}
+    user = (
+        f"Target exam: {goal}\nSubject: {subject}\n\nQUESTION:\n{question}\n\nREFERENCE SOLUTION\n"
+        f"final answer(s): {ref.get('parts')}\n"
+        f"principles: {ref.get('governing_principles') or []}\n"
+        f"key equations: {ref.get('key_equations') or []}\n"
+        f"outline:\n{ref.get('solution_outline') or ''}\n"
+    )
+    try:
+        d = chat([{"role": "system", "content": VALIDITY_SYSTEM}, {"role": "user", "content": user}],
+                 model=role_model("auditor"), temperature=0.0, json_mode=True)
+        return d if isinstance(d, dict) else {}
+    except Exception as exc:
+        print(f"[verifier] validity audit failed: {exc}", flush=True)
+        return {}
+
+
+def validity_reasons(val: dict) -> List[str]:
+    """Turn a validity audit into regeneration feedback. Phrased with 'physically invalid' so the server
+    treats it as a content flaw (withheld if it can't be repaired), not a soft warning."""
+    bad = [a for a in (val.get("approximations") or [])
+           if isinstance(a, dict) and a.get("justified") is False and str(a.get("assumption") or "").strip()]
+    if not bad and val.get("answer_valid") is not False:
+        return []
+    what = "; ".join(f"{a.get('assumption')}" + (f" ({a.get('why')})" if a.get("why") else "") for a in bad[:2])
+    hint = str(val.get("fix_hint") or "").strip()
+    msg = "physically invalid approximation in the answer: " + (what or "the reference answer is not exact for the question as worded")
+    if hint:
+        msg += ". Fix: " + hint
+    return [msg[:300]]
+
+
 def _outline_steps(outline: str) -> List[str]:
     steps = [re.sub(r"^\s*\d+[.)]\s*", "", ln).strip() for ln in (outline or "").splitlines() if ln.strip()]
     return [f"Step {i}: {s}" for i, s in enumerate(steps, 1)]
@@ -68,11 +108,15 @@ def _outline_steps(outline: str) -> List[str]:
 def verify_question(question: str, goal: str, subject: str, weakness_labels: List[str] | None = None) -> dict:
     """→ {verified, reasons, reference, workflow, quality, exercises_weaknesses}"""
     labels = list(weakness_labels or [])
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    probe = goal in ("JEE Advanced", "IPhO")
+    n_weak = max(1, int(os.getenv("JEEQGEN_WEAK_TRIES", "1") or 1)) if probe else 0
+    with ThreadPoolExecutor(max_workers=3 + n_weak) as ex:
         f_ref = ex.submit(solve_with_consensus, question, subject, goal)
         f_rub = ex.submit(_rubric, question, goal, subject, labels)
         f_aud = ex.submit(consistency_audit, question, goal, subject)
+        f_weak = [ex.submit(diff.weak_solve_once, question, subject, goal) for _ in range(n_weak)]
         ref, rub, aud = f_ref.result(), f_rub.result(), f_aud.result()
+        weak_attempts = [f.result() for f in f_weak]
 
     reasons: List[str] = []
     answers_txt = " ".join(map(str, (ref.get("parts_plain") or ref.get("parts") or {}).values())).lower()
@@ -109,6 +153,16 @@ def verify_question(question: str, goal: str, subject: str, weakness_labels: Lis
     else:
         reasons.append("quality rubric unavailable")
 
+    # Agreement is not correctness: two solvers can share the same invalid shortcut
+    validity = validity_audit(question, goal, subject, ref) if ref.get("parts") else {}
+    reasons += [r for r in validity_reasons(validity) if r not in reasons]
+
+    # Measured difficulty (only meaningful once the answer is agreed): see agents/difficulty.py
+    weak = diff.weak_probe(question, subject, goal, ref, attempts=weak_attempts) if (probe and ref.get("parts")) \
+        else {"tries": 0, "solved": 0, "available": False}
+    difficulty = diff.assess(goal, rub or {}, ref, weak)
+    reasons += [r for r in difficulty["reasons"] if r not in reasons]
+
     main = (ref.get("parts") or {})
     intended = main.get("overall") or (next(iter(main.values())) if main else "")
     workflow = {
@@ -126,6 +180,8 @@ def verify_question(question: str, goal: str, subject: str, weakness_labels: Lis
         "workflow": workflow,
         "quality": rub,
         "audit": aud,
+        "validity": validity,
+        "difficulty": difficulty,
         "exercises_weaknesses": [str(x) for x in ((rub or {}).get("exercises_weaknesses") or [])],
     }
 

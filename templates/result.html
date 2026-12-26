@@ -24,6 +24,7 @@
     {% endif %}
   </header>
 
+  <div class="anim-banner" id="anim-banner" hidden role="status" aria-live="polite"></div>
   <section class="questions-section">
   {% for q in validated_list %}
     {% set m = meta[loop.index0] if meta and meta|length >= loop.index else {} %}
@@ -55,10 +56,12 @@
           <button type="submit" class="btn-ghost" onclick="this.textContent='Solving…'">📖 Full solution</button>
         </form>
         <button type="button" class="btn-submit-sol" onclick="openUpload({{ idx }})">📤 Check my working</button>
+        <button type="button" class="btn-ghost anim-btn" data-anim="{{ idx }}" hidden disabled>🎬 Scenario</button>
         {% set wid = question_weakness_map.get(idx) if question_weakness_map else None %}
         {% if wid %}<a href="/analysis/{{ wid }}" class="btn-view-analysis-inline">📊 Last analysis</a>{% endif %}
       </div>
       <div class="qc-msg" id="qcmsg-{{ idx }}"></div>
+      <div class="anim-box" id="anim-{{ idx }}" hidden></div>
       <div id="hints-{{ idx }}"></div>
 
       <div class="upload-panel" id="upload-panel-{{ idx }}" style="display:none"
@@ -96,6 +99,101 @@
 <script src="/static/app.js"></script>
 <script>
   const Q = (i) => document.getElementById('upload-panel-' + i);
+  /* ── "Watch the scenario": clips are made in the background as soon as the set is generated.
+        Each button stays dim with a countdown, then lights up when its clip is ready. ── */
+  (async () => {
+    let on = false;
+    try { on = (await (await fetch('/api/animator')).json()).enabled; } catch (e) {}
+    if (!on) return;
+    const btns = [...document.querySelectorAll('[data-anim]')];
+    const qs = btns.map(b => Q(b.dataset.anim).dataset.question);
+    const first = Q(btns[0] && btns[0].dataset.anim) || {dataset: {}};
+    const banner = document.getElementById('anim-banner');
+    const fmt = (s) => { s = Math.max(0, Math.round(s)); if (s < 60) return s + ' sec'; const m = Math.floor(s / 60), r = s % 60; return r && m < 5 ? m + ' min ' + r + ' sec' : Math.round(s / 60) + ' min'; };
+    const state = {};          // idx -> status
+    let total = 0, announced = false, deadline = {};
+
+    const play = (btn, url) => {
+      const box = document.getElementById('anim-' + btn.dataset.anim);
+      box.hidden = false;
+      box.innerHTML = '<video controls autoplay playsinline preload="auto" style="width:100%;max-width:720px;border-radius:12px;display:block;margin-top:.6rem" src="' + url + '"></video>';
+      btn.classList.remove('fresh'); btn.textContent = '▶ Watch again';
+    };
+    const setBtn = (btn, it) => {
+      const i = btn.dataset.anim, was = state[i];
+      btn.hidden = false;
+      btn.classList.remove('pending', 'ready', 'failed');
+      if (it.status === 'done') {
+        btn.disabled = false; btn.classList.add('ready');
+        if (!btn.dataset.url) btn.textContent = '▶ Watch the scenario';
+        btn.dataset.url = it.url;
+        btn.onclick = () => play(btn, it.url);
+        if (was && was !== 'done') { btn.classList.add('fresh'); toast('🎬 Question ' + i + ': animation ready'); }
+      } else if (it.status === 'queued' || it.status === 'working') {
+        btn.disabled = true; btn.classList.add('pending');
+        if (it.eta_s != null) deadline[i] = Date.now() + it.eta_s * 1000;
+        const left = deadline[i] ? (deadline[i] - Date.now()) / 1000 : null;
+        btn.textContent = (it.status === 'working' ? '🎬 Making scenario' : '⏳ Scenario queued') + (left != null ? ' · ~' + fmt(Math.max(5, left)) : '');
+        btn.title = 'The 3D explainer is being made in the background; this button lights up when it is ready.';
+      } else if (it.status === 'error') {
+        btn.disabled = false; btn.classList.add('failed'); btn.textContent = '↻ Retry scenario';
+        btn.title = it.error || 'The clip could not be made';
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const r = await (await fetch('/api/animate', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({question: Q(i).dataset.question, subject: Q(i).dataset.subject, topic: Q(i).dataset.topics})})).json();
+          if (r.detail) { toast('⚠️ ' + r.detail); btn.disabled = false; return; }
+          setBtn(btn, r);
+        };
+      } else {                                         // none / skipped: let the user ask for it
+        btn.disabled = false; btn.textContent = '🎬 Make scenario';
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const r = await (await fetch('/api/animate', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({question: Q(i).dataset.question, subject: Q(i).dataset.subject, topic: Q(i).dataset.topics})})).json();
+          if (r.detail) { toast('⚠️ ' + r.detail); btn.disabled = false; return; }
+          setBtn(btn, r);
+        };
+      }
+      state[i] = it.status;
+    };
+    const showBanner = (d) => {
+      const items = d.items || [], ready = items.filter(x => x.status === 'done').length;
+      const pending = items.filter(x => x.status === 'queued' || x.status === 'working').length;
+      if (!pending) {
+        if (announced && ready) { banner.className = 'anim-banner done'; banner.innerHTML = '✅ All ' + ready + ' animations are ready: tap <b>▶ Watch the scenario</b> under any question.'; setTimeout(() => banner.hidden = true, 8000); }
+        else if (d.over_budget && !ready) { banner.hidden = false; banner.className = 'anim-banner'; banner.textContent = 'Animations are paused: this month\'s animation budget is used up.'; }
+        return false;
+      }
+      announced = true; banner.hidden = false; banner.className = 'anim-banner';
+      const left = Math.max(...Object.values(deadline).map(t => (t - Date.now()) / 1000), 5);
+      banner.innerHTML = '🎬 Making a 15-20 s narrated 3D animation for each question in the background. ' +
+        '<b>' + ready + ' of ' + items.length + ' ready</b> · all ready in about <b>' + fmt(left) + '</b>. ' +
+        'Each <span class="anim-chip">Scenario</span> button lights up as soon as its clip is done; keep working meanwhile.' +
+        '<div class="anim-progress"><i style="width:' + Math.round(100 * ready / items.length) + '%"></i></div>';
+      return true;
+    };
+    const poll = async (ensure) => {
+      let d;
+      try {
+        d = await (await fetch('/api/animate/batch', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({questions: qs, ensure, subject: first.dataset.subject || '', topic: first.dataset.topics || ''})})).json();
+      } catch (e) { return true; }
+      if (!d.enabled) return false;
+      (d.items || []).forEach((it, k) => btns[k] && setBtn(btns[k], it));
+      return showBanner(d);
+    };
+    let busy = await poll(true);
+    // countdown ticks every second between server polls (every 5 s)
+    const tick = setInterval(() => {
+      btns.forEach(b => { const i = b.dataset.anim; if (b.classList.contains('pending') && deadline[i]) {
+        const left = (deadline[i] - Date.now()) / 1000;
+        b.textContent = b.textContent.replace(/ · ~.*$/, '') + ' · ~' + fmt(Math.max(5, left)); } });
+    }, 1000);
+    let n = 0;
+    while (busy) { await new Promise(r => setTimeout(r, 5000)); busy = await poll(false); if (++n > 720) break; }
+    clearInterval(tick);
+  })();
   window.addEventListener('load', () => typeset());
 
   /* ── hint ladder (built from the verified solution notes; costs nothing) ── */
@@ -117,18 +215,21 @@
     const i = btn.dataset.check, input = btn.parentElement.querySelector('input'), msg = document.getElementById('qcmsg-' + i);
     const go = async () => {
       if (!input.value.trim()) return;
-      tries[i] = (tries[i] || 0) + 1;
       const fd = new FormData(); fd.append('question', Q(i).dataset.question); fd.append('answer', input.value);
-      if (tries[i] >= 3) fd.append('reveal', '1');
+      if ((tries[i] || 0) + 1 >= 3) fd.append('reveal', '1');
       btn.disabled = true;
       try {
         const r = await fetch('/quick-check', { method: 'POST', body: fd }); const d = await r.json();
         input.classList.remove('good', 'bad');
+        if (r.ok && d.ok && d.correct !== true) tries[i] = (tries[i] || 0) + 1;   // only wrong/unclear tries count towards the reveal
+        const refHtml = (a) => { a = String(a || ''); return escapeHtml(/\\[a-zA-Z]/.test(a) && !/\$|\\\(|\\\[/.test(a) ? '\\(' + a + '\\)' : a); };
         if (!r.ok || !d.ok) { msg.className = 'qc-msg meh'; msg.textContent = d.error || 'Could not check this one.'; }
         else if (d.correct === true) { input.classList.add('good'); msg.className = 'qc-msg good';
           msg.textContent = '✓ Matches the verified answer' + (d.confidence === 'medium' ? ' (medium confidence)' : '') + '. Upload your working if you want a review of the method too.'; window.fxConfetti && window.fxConfetti(70); }
+        else if (d.partial) { msg.className = 'qc-msg meh';
+          msg.innerHTML = '◐ Partly right. ' + escapeHtml(d.feedback || '') + ' ' + (d.reference_answer ? 'Verified answer: <strong>' + refHtml(d.reference_answer) + '</strong>. ' : 'Have another go. '); if (d.reference_answer) typeset(msg); }
         else if (d.correct === false) { input.classList.add('bad'); msg.className = 'qc-msg bad';
-          msg.innerHTML = '✗ Not matching. ' + (d.reference_answer ? 'Verified answer: <strong>' + escapeHtml(d.reference_answer) + '</strong>. ' : (tries[i] < 3 ? 'Have another go — or take a hint. ' : '')) + 'Upload your working to find exactly where it diverged.'; if (d.reference_answer) typeset(msg); }
+          msg.innerHTML = '✗ Not matching. ' + (d.reference_answer ? 'Verified answer: <strong>' + refHtml(d.reference_answer) + '</strong>. ' : (tries[i] < 3 ? 'Have another go — or take a hint. ' : '')) + 'Upload your working to find exactly where it diverged.'; if (d.reference_answer) typeset(msg); }
         else { msg.className = 'qc-msg meh'; msg.textContent = "Couldn't tell if that's the same — try a simpler form (e.g. 2.5, or sqrt(2)/2), or upload your working."; }
       } finally { btn.disabled = false; }
     };

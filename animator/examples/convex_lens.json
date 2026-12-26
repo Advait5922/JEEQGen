@@ -1,0 +1,183 @@
+{
+ "question": "An object 2 cm tall is placed 30 cm in front of a thin convex lens of focal length 20 cm. Find the position, size and nature of the image.",
+ "title": "Object in front of a convex lens",
+ "subject": "physics",
+ "view": "front",
+ "objects": [
+  {
+   "id": "lens",
+   "type": "lens",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "kind": "convex",
+   "size": 1.6,
+   "label": "f = 20 cm"
+  },
+  {
+   "id": "F1",
+   "type": "point",
+   "pos": [
+    -2,
+    0,
+    0
+   ],
+   "color": "white",
+   "label": "F"
+  },
+  {
+   "id": "F2",
+   "type": "point",
+   "pos": [
+    2,
+    0,
+    0
+   ],
+   "color": "white",
+   "label": "F"
+  },
+  {
+   "id": "obj",
+   "type": "arrow",
+   "from": [
+    -3,
+    0,
+    0
+   ],
+   "to": [
+    -3,
+    0,
+    0.9
+   ],
+   "color": "green",
+   "label": "2 cm"
+  },
+  {
+   "id": "u",
+   "type": "dimension",
+   "from": [
+    -3,
+    0,
+    -0.5
+   ],
+   "to": [
+    0,
+    0,
+    -0.5
+   ],
+   "label": "30 cm"
+  },
+  {
+   "id": "ray1",
+   "type": "ray",
+   "points": [
+    [
+     -3,
+     0,
+     0.9
+    ],
+    [
+     0,
+     0,
+     0.9
+    ],
+    [
+     4.5,
+     0,
+     -1.125
+    ]
+   ],
+   "color": "yellow"
+  },
+  {
+   "id": "ray2",
+   "type": "ray",
+   "points": [
+    [
+     -3,
+     0,
+     0.9
+    ],
+    [
+     4.5,
+     0,
+     -1.35
+    ]
+   ],
+   "color": "orange"
+  },
+  {
+   "id": "img",
+   "type": "label",
+   "pos": [
+    5.0,
+    0,
+    -0.6
+   ],
+   "text": "image ?",
+   "color": "yellow"
+  }
+ ],
+ "beats": [
+  {
+   "say": "Here is a thin convex lens with a focal length of twenty centimetres.",
+   "show": [
+    "lens",
+    "F1",
+    "F2"
+   ],
+   "camera": "orbit"
+  },
+  {
+   "say": "A two centimetre tall object stands thirty centimetres in front of it.",
+   "show": [
+    "obj",
+    "u"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "obj"
+    }
+   ]
+  },
+  {
+   "say": "Rays from its tip pass through the lens and meet on the other side.",
+   "show": [
+    "ray1",
+    "ray2"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "ray1"
+    },
+    {
+     "act": "grow",
+     "id": "ray2"
+    },
+    {
+     "act": "flow",
+     "id": "ray1"
+    }
+   ]
+  },
+  {
+   "say": "Find where the image forms, how big it is, and whether it is real or virtual.",
+   "show": [
+    "img"
+   ],
+   "do": [
+    {
+     "act": "pulse",
+     "id": "img"
+    }
+   ],
+   "camera": "zoom",
+   "target": "img"
+  }
+ ],
+ "goal": "Image position, size and nature"
+}

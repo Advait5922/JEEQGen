@@ -55,6 +55,11 @@ DEFAULT_SETTINGS = {
     "prices": DEFAULT_PRICES,
     "generator_model": "",          # "" = server default (LLM_GENERATOR); e.g. gpt-5.5 for better JEE Advanced sets
     "auditor_model": "",            # "" = server default (LLM_AUDITOR)
+    "anim_month_usd_budget": 5.00,  # "Watch the scenario" clips: GPU + scene writing, per calendar month; 0 = no limit
+    "colab_cu_balance": None,       # compute units you saw in Colab ...
+    "colab_cu_balance_set_at": None,  # ... and when; Maruti subtracts what clips used since
+    "animator_worker_url": "",      # Colab GPU worker (pasted from the Serve notebook); "" = none
+    "animator_worker_token": "",
 }
 
 OPERATIONS = {   # request path prefix -> operation name shown in Work Console
@@ -126,12 +131,20 @@ def update_settings(patch: dict) -> dict:
             continue
         if k == "paused":
             v = bool(v)
-        elif k in {"daily_usd_cap", "monthly_usd_cap", "user_daily_usd_cap", "balance_usd", "usd_inr", "alert_pct"}:
+        elif k in {"daily_usd_cap", "monthly_usd_cap", "user_daily_usd_cap", "balance_usd", "usd_inr", "alert_pct",
+                   "anim_month_usd_budget", "colab_cu_balance"}:
             v = None if v in (None, "") else max(0.0, float(v))
         elif k == "prices":
             v = {str(m)[:60]: [max(0.0, float(x)) for x in list(p)[:3]] for m, p in dict(v).items() if len(list(p)) >= 3}
         elif k in {"balance_set_at", "balance_provider", "balance_label"}:
             v = str(v)[:40] if v else ""
+        elif k == "colab_cu_balance_set_at":
+            v = str(v)[:40] if v else None
+        elif k == "animator_worker_url":
+            v = str(v or "").strip().rstrip("/")[:200]
+            v = v if v.startswith("https://") else ""
+        elif k == "animator_worker_token":
+            v = re.sub(r"[^A-Za-z0-9._-]", "", str(v or ""))[:120]
         elif k in {"generator_model", "auditor_model"}:
             v = re.sub(r"[^A-Za-z0-9._:/-]", "", str(v or ""))[:60]
         clean[k] = v
@@ -144,6 +157,8 @@ def update_settings(patch: dict) -> dict:
             from config.llm import LLM_PROVIDER
             clean["balance_label"] = {"custom": "DeepInfra", "lmstudio": "local", "openai": "OpenAI",
                                       "groq": "Groq", "gemini": "Gemini"}.get(LLM_PROVIDER, LLM_PROVIDER)
+    if "colab_cu_balance" in clean and "colab_cu_balance_set_at" not in clean:
+        clean["colab_cu_balance_set_at"] = datetime.now(timezone.utc).isoformat()
     with _conn() as c:
         for k, v in clean.items():
             c.execute("INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, json.dumps(v)))

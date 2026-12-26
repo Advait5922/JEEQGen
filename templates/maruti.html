@@ -223,6 +223,7 @@ table.acts tr.err td:last-child{color:#ff8a8a}
     <button data-v="mix"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>Breakdown</button>
     <button data-v="engage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Engage</button>
     <button data-v="limits"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>Limits</button>
+    <button data-v="anim"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Clips</button>
     <button data-v="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
   </nav>
 
@@ -353,9 +354,49 @@ table.acts tr.err td:last-child{color:#ff8a8a}
     </div>
   </section>
 
+  <!-- ANIMATIONS -->
+  <section class="view" id="v-anim">
+    <div class="card" style="--i:0;margin-bottom:14px"><h3>Colab GPU for clips <span class="sp"></span><span class="chip" id="wkChip">not connected</span></h3>
+      <div class="note" id="wkInfo">Run the <b>JEEQGen_Animator_Serve</b> notebook in Colab, then paste the line it prints here. While it's connected, every clip (scene + voice + 3D render) is made on your Colab GPU with your private model; when it isn't, the laptop makes them.</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><div class="in" style="flex:1"><span>🔗</span><input id="wkIn" placeholder="https://….trycloudflare.com  token" autocomplete="off" spellcheck="false"></div><button class="btn" id="wkSave">Connect</button><button class="btn ghost" id="wkOff">Disconnect</button></div>
+    </div>
+    <div class="grid g2">
+      <div class="card" style="--i:0"><h3>Clips this month vs budget <span class="sp"></span><span class="chip num" id="anMode">–</span></h3><div class="gauge" id="anGauge"></div>
+        <div class="note num" id="anProj"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><span class="hint" style="flex:1">Monthly budget for clips (GPU + scene writing). New clips stop when it's used up; cached clips still play.</span><div class="in" style="width:120px"><span>$</span><input id="anBudget" type="number" step="0.5" min="0" inputmode="decimal"></div></div>
+      </div>
+      <div class="card" style="--i:1"><h3>Colab compute units</h3>
+        <div class="tile"><div class="v num" id="cuLeft">Not set</div><div class="s num" id="cuNote">Enter the units Colab shows (Runtime → View resources); Maruti subtracts what each clip uses.</div></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><div class="in" style="flex:1"><span>CU</span><input id="cuIn" type="number" step="0.1" min="0" inputmode="decimal" placeholder="e.g. 98.5"></div><button class="btn" id="cuSave">Set</button></div>
+        <div class="note num" id="wkNote"></div>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="card tile" style="--i:2"><h3>Clips · window</h3><div class="v num" id="anN">0</div><div class="s num" id="anFail">0 failed</div></div>
+      <div class="card tile" style="--i:3"><h3>Cost per clip</h3><div class="v num" id="anPer">$0</div><div class="s num" id="anPerInr">₹0</div></div>
+      <div class="card tile" style="--i:4"><h3>GPU time · window</h3><div class="v num" id="anGpuH">0 min</div><div class="s num" id="anCu">0 CU</div></div>
+      <div class="card tile" style="--i:5"><h3>Avg time to make a clip</h3><div class="v num" id="anAvgT">–</div><div class="s num" id="anAvgR">render –</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card" style="--i:6"><h3>Where the money goes</h3><div class="bars" id="anSplit"></div></div>
+      <div class="card" style="--i:7"><h3>By GPU (avg s per frame in tip)</h3><div class="bars" id="anGpu"></div></div>
+      <div class="card" style="--i:8"><h3>By subject</h3><div class="bars" id="anSubj"></div></div>
+      <div class="card" style="--i:9"><h3>By source</h3><div class="bars" id="anSrc"></div></div>
+    </div>
+    <div class="card" style="--i:10;margin-top:14px"><h3>Every clip <span class="sp"></span><span class="chip num" id="anAll">all time $0</span></h3>
+      <div style="overflow-x:auto"><table class="pr" id="anTbl"><thead><tr><th>When</th><th>Question</th><th>GPU</th><th>Clip</th><th>Spec</th><th>Voice</th><th>Render</th><th>CU</th><th>GPU $</th><th>LLM $</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+      <div class="row"><div><label>Import Colab log</label><span class="hint">MyDrive/jeeqgen_animator/render_out/runs.jsonl – adds clips rendered on Colab (duplicates are skipped)</span></div><label class="btn ghost" style="cursor:pointer">Choose file<input type="file" id="anImport" accept=".jsonl,.json,.txt" hidden></label></div>
+      <p class="note">GPU cost = time the clip kept the runtime busy × the GPU's burn rate (L4 ≈ 1.71 CU/h, T4 ≈ 1.19, A100 ≈ 5.4; 1 CU ≈ $0.10). Colab also bills while a runtime sits idle: the worker line above shows the whole session. Laptop renders cost $0 GPU.</p>
+    </div>
+  </section>
+
   <!-- SETTINGS -->
   <section class="view" id="v-more">
     <div class="grid g2">
+      <div class="card" style="--i:0;grid-column:1/-1"><h3>Questionnaires <span class="sp"></span><button class="btn ghost" id="svRefresh" style="padding:6px 10px;font-size:12.5px">Refresh</button></h3>
+        <div id="svList"><p class="note">Loading…</p></div>
+        <p class="note">Public links – anyone with the link can answer; no name, email or phone is collected. Send them on WhatsApp/Telegram. Results stay private to this console.</p>
+      </div>
       <div class="card" style="--i:0"><h3>Prices (USD per 1M tokens)</h3>
         <table class="pr"><thead><tr><th>Model</th><th>Input</th><th>Cached</th><th>Output</th></tr></thead><tbody id="prices"></tbody></table>
         <div style="display:flex;gap:8px;justify-content:space-between;margin-top:10px">
@@ -422,12 +463,12 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('.btn
   b.appendChild(sp); setTimeout(() => sp.remove(), 650); });
 
 /* ── tabs with sliding pill + swipe ── */
-const views = ['live', 'money', 'mix', 'engage', 'limits', 'more'];
+const views = ['live', 'money', 'mix', 'engage', 'limits', 'anim', 'more'];
 function movePill() { const b = $('#tabs button.on'), p = $('#pill'); if (!b) return; p.style.left = b.offsetLeft + 'px'; p.style.width = b.offsetWidth + 'px'; }
 function go(v) { $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $$('#v-' + v + ' .card').forEach(c => { c.style.animation = 'none'; c.offsetHeight; c.style.animation = ''; });
-  movePill(); buzz(8); try { localStorage.setItem('maruti.tab', v); } catch (e) {} render(); if (v === 'engage') loadEngagement(); if (v === 'money') loadActions(); }
+  movePill(); buzz(8); try { localStorage.setItem('maruti.tab', v); } catch (e) {} render(); if (v === 'engage') loadEngagement(); if (v === 'money') loadActions(); if (v === 'anim' && typeof loadAnim === 'function') loadAnim(); }
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.v));
 addEventListener('resize', movePill);
 let sx = null, sy = null;
@@ -649,6 +690,76 @@ $('#savePrices').onclick = () => { const p = {}; $$('#prices tr').forEach(tr => 
 $('#addModel').onclick = () => { $('#prices').insertAdjacentHTML('beforeend', `<tr><td><input data-k="m" placeholder="model id"></td>${[0, 1, 2].map(i => `<td><input type="number" step="0.001" min="0" value="0" data-k="${i}"></td>`).join('')}</tr>`); $('#prices').lastElementChild.querySelector('input').focus(); };
 $('#probeBtn').onclick = $('#credBtn').onclick = async () => { $('#credTxt').textContent = 'Checking…'; $('#credDot').className = 'dot warn';
   try { const r = await api('/maruti/api/probe', {method: 'POST'}); credit(r.credit); toast(r.credit.status === 'ok' ? '✓ Credit available' : '⚠️ ' + (r.credit.status === 'exhausted' ? 'Out of credit' : r.credit.status)); loadLive(); } catch (e) { toast('⚠️ ' + e.message); } };
+async function loadAnim() {
+  let d; try { d = await api('/maruti/api/animations?days=' + (S.days || 30)); } catch (e) { return; }
+  const fx = d.usd_inr || S.fx, I = v => '₹' + Math.round((+v || 0) * fx).toLocaleString('en-IN');
+  const b = d.budget, w = d.window;
+  $('#anMode').textContent = d.mode === 'off' ? 'animator off' : d.mode;
+  gauge($('#anGauge'), b.spent, b.usd || 0, 'this month');
+  $('#anProj').textContent = `Projected month-end ${usd(b.projected)} (${I(b.projected)}) at the last 7 days' pace` + (b.blocked ? ' · NEW CLIPS PAUSED' : '');
+  if (document.activeElement !== $('#anBudget')) $('#anBudget').value = b.usd ?? '';
+  if (d.colab_cu) { $('#cuLeft').textContent = d.colab_cu.left.toFixed(2) + ' CU left';
+    $('#cuNote').textContent = `${d.colab_cu.set} set ${ago(Date.parse(d.colab_cu.set_at) / 1000)} − ${d.colab_cu.used_by_clips.toFixed(3)} used by clips (idle runtime time is extra)`; }
+  const wk = d.worker;
+  $('#wkNote').textContent = !wk ? 'No Colab worker connected (JEEQGEN_ANIMATOR_URL not set).' : wk.error ? 'Colab worker unreachable: ' + wk.error :
+    `Colab worker up ${Math.round(wk.uptime_s / 60)} min on ${wk.gpu} · session ${wk.cu.toFixed(3)} CU ≈ ${usd(wk.usd)} (${I(wk.usd)}) incl. idle · ${wk.busy ? 'rendering now' : 'idle'}`;
+  const ok = w.ok || 0;
+  $('#anN').textContent = ok; $('#anFail').textContent = (w.n - ok) + ' failed';
+  $('#anPer').textContent = usd(ok ? w.usd / ok : 0); $('#anPerInr').textContent = I(ok ? w.usd / ok : 0);
+  $('#anGpuH').textContent = (w.gpu_s / 60).toFixed(1) + ' min'; $('#anCu').textContent = w.cu.toFixed(3) + ' CU · ' + usd(w.gpu_usd);
+  $('#anAvgT').textContent = ok ? Math.round(w.avg_t) + ' s' : '–'; $('#anAvgR').textContent = ok ? `render ${Math.round(w.avg_render)} s for a ${w.avg_clip.toFixed(1)} s clip` : 'render –';
+  bars($('#anSplit'), [{k: 'GPU rendering', val: w.gpu_usd, tip: w.cu.toFixed(3) + ' CU'}, {k: 'Scene writing (LLM)', val: w.llm_usd, tip: big(w.tin) + ' in / ' + big(w.tout) + ' out tokens'}, {k: 'Voice (Kokoro, CPU)', val: 0, tip: 'free, runs on the CPU'}], v => usd(v), true);
+  bars($('#anGpu'), d.by.gpu.map(r => ({k: r.k, val: r.usd, tip: `${r.n} clips · ${r.spf.toFixed(2)} s/frame · avg ${Math.round(r.avg_t)} s`})), v => usd(v), true);
+  bars($('#anSubj'), d.by.subject.map(r => ({k: r.k, val: r.usd, tip: r.n + ' clips'})), v => usd(v), true);
+  bars($('#anSrc'), d.by.source.map(r => ({k: r.k, val: r.usd, tip: r.n + ' clips'})), v => usd(v), true);
+  $('#anAll').textContent = 'all time ' + usd(d.all.usd) + ' · ' + d.all.ok + ' clips';
+  $('#anTbl tbody').innerHTML = d.recent.map(r => `<tr title="${esc((r.error || '') + ' ' + (r.device || ''))}"><td>${ago(r.ts)}</td><td>${esc((r.question || '—').slice(0, 48))}</td><td>${esc((r.gpu || '').replace('NVIDIA ', ''))} ${esc(r.engine || '')}</td>
+    <td>${r.ok ? r.clip_s.toFixed(1) + 's' : '✗'}</td><td>${Math.round(r.t_spec)}s</td><td>${Math.round(r.t_voice)}s</td><td>${Math.round(r.t_render)}s</td>
+    <td>${r.gpu_cu.toFixed(3)}</td><td>${usd(r.gpu_usd)}</td><td>${usd(r.llm_usd)}</td><td><b>${usd(r.total_usd)}</b><br><small>${I(r.total_usd)}</small></td></tr>`).join('') || '<tr><td colspan="11" class="empty">No clips yet.</td></tr>';
+}
+$('#anImport').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  try { const r = await fetch('/maruti/api/animations/import', {method: 'POST', credentials: 'same-origin', body: await f.text()});
+    const j = await r.json(); if (!r.ok) throw new Error(j.detail || r.status); toast(`✓ Imported ${j.added} clip(s)` + (j.skipped ? `, ${j.skipped} already there` : '')); loadAnim(); }
+  catch (err) { toast('⚠️ ' + err.message); } e.target.value = ''; };
+$('#anBudget').onchange = e => save({anim_month_usd_budget: e.target.value}, '✓ Clip budget saved').then(loadAnim);
+$('#cuSave').onclick = () => save({colab_cu_balance: $('#cuIn').value}, '✓ Colab units saved').then(loadAnim);
+async function loadWorker() {
+  try {
+    const w = await (await fetch('/maruti/api/animator/worker', {credentials: 'same-origin'})).json();
+    const chip = $('#wkChip');
+    if (w.connected) {
+      chip.textContent = '● connected · ' + (w.gpu || 'GPU'); chip.style.color = '#22c55e';
+      $('#wkInfo').textContent = `Clips are being made on Colab (${w.gpu || 'GPU'}). Session up ${Math.round((w.uptime_s || 0) / 60)} min, idle ${Math.round((w.idle_s || 0) / 60)} min, about $${(w.session_usd || 0).toFixed(3)} so far (Colab bills connected time). It shuts itself down when idle.`;
+    } else { chip.textContent = w.configured ? '○ offline (laptop makes clips)' : 'not connected'; chip.style.color = ''; }
+  } catch (e) {}
+}
+const wkPost = async (body, msg) => {
+  const r = await fetch('/maruti/api/animator/worker', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) return toast('⚠️ ' + (j.detail || r.status));
+  toast(body.connect ? (j.connected ? '✓ Colab GPU connected' : '⚠️ Saved, but the worker did not answer – is the notebook still running?') : msg); loadWorker();
+};
+$('#wkSave').onclick = () => { const v = $('#wkIn').value.trim(); if (v) wkPost({connect: v}); $('#wkIn').value = ''; };
+$('#wkOff').onclick = () => wkPost({url: '', token: ''}, '✓ Disconnected; the laptop makes clips');
+loadWorker(); setInterval(() => { if (document.querySelector('#v-anim.active, #v-anim:not([hidden])')) loadWorker(); }, 20000);
+async function loadSurveys() {
+  try {
+    const d = await api('/maruti/api/surveys');
+    $('#svList').innerHTML = d.surveys.map(v => `
+      <div class="row"><div style="min-width:0"><label>${esc(v.title)}</label>
+        <span class="hint">${esc(v.audience)} · <b class="num">${v.count}</b>/${v.target} responses${v.last_at ? ' · last ' + esc(ago(Date.parse(v.last_at) / 1000)) : ''}</span>
+        <a class="hint num" href="${esc(v.url)}" target="_blank" rel="noopener" style="word-break:break-all;color:var(--ink)">${esc(v.url)}</a></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          <button class="btn ghost" data-sv-copy="${esc(v.url)}">Copy</button>
+          ${navigator.share ? `<button class="btn ghost" data-sv-share="${esc(v.url)}" data-sv-title="${esc(v.title)}">Share</button>` : ''}
+          <a class="btn ghost" href="/maruti/api/surveys.csv?kind=${encodeURIComponent(v.kind)}" download>CSV</a></div></div>`).join('');
+    $$('[data-sv-copy]').forEach(b => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.svCopy); buzz(10); toast('✓ Link copied'); }
+      catch (e) { prompt('Copy this link', b.dataset.svCopy); } });
+    $$('[data-sv-share]').forEach(b => b.onclick = () => navigator.share({title: 'JEEQGen questionnaire – ' + b.dataset.svTitle,
+      text: 'A short anonymous questionnaire (about 5 minutes):', url: b.dataset.svShare}).catch(() => {}));
+  } catch (e) { if (e.message !== 'auth') $('#svList').innerHTML = '<p class="note">⚠️ ' + esc(e.message) + '</p>'; }
+}
+$('#svRefresh').onclick = () => loadSurveys();
 $('#bkNow').onclick = async () => { try { await api('/maruti/api/backup', {method: 'POST'}); toast('✓ Backed up'); loadSummary(); } catch (e) { toast('⚠️ ' + e.message); } };
 $('#logout').onclick = async () => { await fetch('/maruti/api/logout', {method: 'POST'}); location.reload(); };
 $$('#rangeBtns button').forEach(b => b.onclick = () => { S.days = +b.dataset.d; $$('#rangeBtns button').forEach(x => x.className = 'btn ' + (x === b ? '' : 'ghost')); loadSummary(); loadActions(); });
@@ -708,6 +819,7 @@ $('#loginForm').onsubmit = async e => { e.preventDefault(); $('#lerr').textConte
 
 async function start() {
   try { await loadSummary(); } catch (e) { if (e.message !== 'auth') { $('#upd').textContent = 'offline – retrying'; setTimeout(start, 4000); } return; }
+  loadSurveys(); loadAnim(); setInterval(() => { if (!document.hidden && $('#v-anim').classList.contains('on')) loadAnim(); }, 15000);
   $('#login').hidden = true; $('#app').hidden = false;
   let t = 'live'; try { t = localStorage.getItem('maruti.tab') || 'live'; } catch (e) {}
   go(views.includes(t) ? t : 'live');

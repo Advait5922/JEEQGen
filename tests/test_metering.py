@@ -175,7 +175,7 @@ class Metering(unittest.TestCase):
         b = own.get("/maruti/api/summary").json()["balance"]
         self.assertAlmostEqual(b["remaining_usd"], 10.0 - b["spent_since"], places=9)
         self.assertIn("text/csv", own.get("/maruti/api/export.csv").headers["content-type"])
-        self.assertEqual(own.get("/maruti/manifest.webmanifest").json()["name"], "Maruti")
+        self.assertEqual(own.get("/maruti/manifest.webmanifest").json()["name"], "Work Console")
 
 
 if __name__ == "__main__":

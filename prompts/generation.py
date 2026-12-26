@@ -123,10 +123,21 @@ DIFFICULTY FLOOR (an independent examiner rejects anything below it):
   chapters is encouraged. A strong student should need 6-10 minutes.
 - TOO EASY, never write: textbook standard results (int_0^pi x sin x/(1+cos^2 x)), single-formula problems
   (rolling acceleration of a cylinder under a central force), one-step energy conservation.
+- TOO EASY, never write: textbook derivations dressed up with letters - capacitance of a parallel-plate /
+  cylindrical / spherical capacitor with a uniform dielectric, field of a sphere/shell/line charge, moment of
+  inertia of a standard body, period of a standard oscillator. An examiner checks for these and rejects them.
+- Build every question around at least ONE twist that changes the METHOD, e.g. a non-uniform or partially filled
+  medium, two chapters that must combine (electrostatics + energy/circuits/mechanics), a non-standard quantity to
+  find (force, energy dissipated, charge redistribution after a switch), a constraint that rules out the obvious
+  route, or options designed around a specific misconception.
 - Every condition you state must be CONSISTENT with the rest of the data: derive each stated fact (where the
   body stops, which way a force points, limiting speeds) from the other data before writing it. Never add
   "it is observed that ..." conditions you have not verified.
 - Every requested answer must be obtainable in closed form by hand (no numerical integration).
+- The answer must be EXACT for the situation as worded. If your solution needs an approximation (bodies treated
+  as point charges, small angles, induction neglected, d >> R), state it in the question or change the set-up;
+  never ask for "the force between two conducting spheres a few radii apart" and answer with Coulomb's law.
+- If you ask for a direction, sense or sign, say so explicitly ("magnitude and direction").
 
 ANSWERABILITY CONTRACT (NON-NEGOTIABLE - every question is independently solved by two examiners and
 rejected if they disagree):
