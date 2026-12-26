@@ -1,5 +1,5 @@
 """
-Maruti - the owner's private monitor for JEEQGen (installable on a phone as a PWA).
+Work Console - the owner's private monitor for JEEQGen (installable on a phone as a PWA).
 
     /maruti            the app (sign-in screen until the admin key is entered once)
     /maruti/api/...    JSON for the app; every endpoint needs the signed owner cookie
@@ -41,13 +41,15 @@ def _is_owner(request: Request) -> bool:
 
 def _need_owner(request: Request):
     if not _is_owner(request):
-        raise HTTPException(status_code=401, detail="Maruti: sign in with your admin key")
+        raise HTTPException(status_code=401, detail="Work Console: sign in with your admin key")
 
 
 def _https(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
 
 
+@router.get("/work-console", response_class=HTMLResponse)
+@router.get("/work-console/", response_class=HTMLResponse)
 @router.get("/maruti", response_class=HTMLResponse)
 @router.get("/maruti/", response_class=HTMLResponse)
 async def maruti_page():
@@ -58,7 +60,7 @@ async def maruti_page():
 @router.get("/maruti/manifest.webmanifest")
 async def manifest():
     return JSONResponse({
-        "name": "Maruti", "short_name": "Maruti", "description": "Live usage & spend monitor for JEEQGen",
+        "name": "Work Console", "short_name": "Work Console", "description": "Live usage & spend monitor for JEEQGen",
         "start_url": "/maruti", "scope": "/maruti", "display": "standalone", "orientation": "portrait",
         "background_color": "#090b12", "theme_color": "#090b12",
         "icons": [{"src": "/static/maruti/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
@@ -122,6 +124,21 @@ async def api_summary(request: Request, days: int = 30):
     except Exception:
         data["students"] = None
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/maruti/api/actions")
+async def api_actions(request: Request, days: int = 7, limit: int = 80):
+    _need_owner(request)
+    return JSONResponse({"actions": await asyncio.to_thread(metering.recent_actions, max(1, min(days, 365)), max(1, min(limit, 300)))},
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.get("/maruti/api/engagement")
+async def api_engagement(request: Request, days: int = 30):
+    _need_owner(request)
+    from web import engagement
+    return JSONResponse(await asyncio.to_thread(engagement.summary, max(1, min(days, 365))),
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/maruti/api/live")

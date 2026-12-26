@@ -143,7 +143,7 @@ class Writer(unittest.TestCase):
 
 class Dataset(unittest.TestCase):
     def test_write_one_and_chat_format(self):
-        from finetune import build_dataset as B
+        from finetune import build_animator_dataset as B
         good = example("convex_lens")
         fake = FakeOpenAI(["{}", json.dumps(good)])
         item = {"question": "An object 2 cm tall is placed 30 cm from a convex lens (f = 20 cm). Find the image.",
@@ -159,7 +159,7 @@ class Dataset(unittest.TestCase):
         self.assertEqual(S.validate(json.loads(row["messages"][2]["content"])), [])
 
     def test_leaky_teacher_output_is_rejected(self):
-        from finetune import build_dataset as B
+        from finetune import build_animator_dataset as B
         leak = example("incline_block")
         leak["beats"][-1]["say"] = "Find its speed: it reaches 5.6 metres per second."
         fake = FakeOpenAI([json.dumps(leak)] * 3)
@@ -301,7 +301,7 @@ class PrivateFinetune(unittest.TestCase):
         self.assertTrue(list(jsonschema.Draft7Validator(scene_schema()).iter_errors(bad)))
 
     def test_dedupe_drops_near_copies(self):
-        from finetune.build_dataset import dedupe
+        from finetune.build_animator_dataset import dedupe
         q = "A block of mass 2 kg slides down a rough incline of angle 30 degrees with friction coefficient 0.2; find its acceleration."
         rows = [{"question": q}, {"question": q.replace("2 kg", "3 kg")}, {"question": "A charged ring of radius R has charge Q; find the field on its axis at distance x from the centre."}]
         self.assertEqual(len(dedupe(rows)), 2)

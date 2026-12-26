@@ -46,8 +46,20 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 _LLM_TIMEOUT     = float(os.getenv("LLM_TIMEOUT", "90"))
 _LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
 
+# A local OpenAI-compatible server (LM Studio, llama.cpp, Ollama, vLLM) needs no key - just a reachable URL.
+# Point JEEQGEN at it with LLM_PROVIDER=lmstudio (or local) and LMSTUDIO_BASE_URL=http://<host>:1234/v1.
+LMSTUDIO_BASE_URL = os.getenv("LMSTUDIO_BASE_URL") or os.getenv("LOCAL_BASE_URL") or "http://localhost:1234/v1"
+# Any OpenAI-compatible host (DeepInfra, Together, OpenRouter, Fireworks, your own vLLM/TGI).
+CUSTOM_BASE_URL = os.getenv("CUSTOM_BASE_URL", "").strip()
+CUSTOM_API_KEY = os.getenv("CUSTOM_API_KEY", "").strip()
+
 _override = (os.getenv("LLM_PROVIDER", "").strip().lower() or None)
-_have = {"openai": bool(OPENAI_API_KEY), "gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY)}
+if _override == "local":
+    _override = "lmstudio"
+if _override in {"deepinfra", "together", "openrouter", "fireworks", "nebius", "hosted"}:
+    _override = "custom"              # friendly aliases for a hosted open-model endpoint
+_have = {"openai": bool(OPENAI_API_KEY), "gemini": bool(GEMINI_API_KEY), "groq": bool(GROQ_API_KEY),
+         "lmstudio": True, "custom": bool(CUSTOM_BASE_URL)}
 
 if _override in _have and _have[_override]:
     _use = _override
@@ -64,7 +76,28 @@ else:
         "Set OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY in your environment or .env file."
     )
 
-if _use == "groq":
+if _use == "custom":
+    openai_client = OpenAI(
+        api_key=CUSTOM_API_KEY or "x", base_url=CUSTOM_BASE_URL,
+        timeout=float(os.getenv("LLM_TIMEOUT", "180")), max_retries=_LLM_MAX_RETRIES,
+    )
+    # Defaults target DeepInfra (cheap, OpenAI-compatible); override any via env. Vision model MUST be
+    # vision-capable (handwriting grading), e.g. Qwen/Qwen2.5-VL-32B-Instruct.
+    LLM_REASONING = os.getenv("LLM_REASONING", "Qwen/Qwen2.5-72B-Instruct")
+    LLM_FAST      = os.getenv("LLM_FAST",      LLM_REASONING)
+    LLM_VISION    = os.getenv("LLM_VISION",    "Qwen/Qwen2.5-VL-32B-Instruct")
+elif _use == "lmstudio":
+    openai_client = OpenAI(
+        api_key=os.getenv("LMSTUDIO_API_KEY", "lm-studio"), base_url=LMSTUDIO_BASE_URL,
+        timeout=float(os.getenv("LLM_TIMEOUT", "600")), max_retries=_LLM_MAX_RETRIES,   # local models are slower
+    )
+    # These are placeholders; set the exact model ids your LM Studio server reports (GET /v1/models),
+    # e.g. LLM_REASONING="qwen2.5-math-7b-instruct". One model for every role is fine to start.
+    _lm = os.getenv("LOCAL_MODEL", "local-model")
+    LLM_REASONING = os.getenv("LLM_REASONING", _lm)
+    LLM_FAST      = os.getenv("LLM_FAST",      _lm)
+    LLM_VISION    = os.getenv("LLM_VISION",    os.getenv("LOCAL_VISION_MODEL", _lm))
+elif _use == "groq":
     openai_client = OpenAI(
         api_key=GROQ_API_KEY, base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
         timeout=_LLM_TIMEOUT, max_retries=_LLM_MAX_RETRIES,
@@ -94,10 +127,15 @@ LLM_PROVIDER = _use
 # Question writing and question auditing can use a stronger model than grading (see eval/RESULTS.md).
 # Writer (eval/gen_eval.py, first-pass pass rate under the strict auditor): gpt-5.4-mini 0-1/9, gpt-5.4 1-3/9,
 # gpt-5.5 0-4/9 at ~5x gpt-5.4's cost. gpt-5.4 is the default; switch live in Maruti -> Settings -> AI models.
-LLM_GENERATOR = os.getenv("LLM_GENERATOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+# On the cheap "custom" (DeepInfra) provider the reasoning default (Qwen2.5-72B) writes weak,
+# easy questions. Question WRITING and AUDITING are low-frequency and quality-critical, so there
+# they default to DeepSeek-V3 (JSON-capable, ~GPT-4-class, still ~$0.32/$0.89 per 1M) — grading
+# and vision stay on the cheaper LLM_REASONING/LLM_VISION. Override live in Maruti -> AI models.
+_STRONG_WRITER = "deepseek-ai/DeepSeek-V3" if LLM_PROVIDER == "custom" else LLM_REASONING
+LLM_GENERATOR = os.getenv("LLM_GENERATOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else _STRONG_WRITER)
 # Auditor (contradiction / impossible-data check, eval/audit_eval.py): gpt-5.4 caught 5/5 broken live questions with
 # 0/5 false alarms at ~$0.009 per question (gpt-5.5: same accuracy, 5x the price; gpt-5.4-mini: 4-5/5).
-LLM_AUDITOR = os.getenv("LLM_AUDITOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else LLM_REASONING)
+LLM_AUDITOR = os.getenv("LLM_AUDITOR", "").strip() or ("gpt-5.4" if LLM_PROVIDER == "openai" else _STRONG_WRITER)
 
 MODEL_ROUTER: dict = {}       # live overrides set from Maruti: {"generator": "gpt-5.5", "auditor": "gpt-5.4"}
 
@@ -110,9 +148,17 @@ def role_model(role: str) -> str:
 
 # ── Mixed providers: any model name may be written "provider:model", e.g.
 #    LLM_VISION=openai:gpt-5.4   LLM_REASONING=groq:openai/gpt-oss-120b
+# Any model name may be written "provider:model". Besides the hosted providers, "local" points at an
+# LM Studio / Ollama / llama.cpp OpenAI-compatible server, and "custom" at any OpenAI-compatible endpoint
+# (a cheap host like OpenRouter/Together/DeepInfra/Fireworks, or your own fine-tuned model behind vLLM/TGI).
 _BASES = {"openai": None, "groq": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-          "gemini": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}
-_KEYS = {"openai": OPENAI_API_KEY, "groq": GROQ_API_KEY, "gemini": GEMINI_API_KEY}
+          "gemini": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+          "local": LMSTUDIO_BASE_URL, "lmstudio": LMSTUDIO_BASE_URL,
+          "custom": CUSTOM_BASE_URL, "deepinfra": CUSTOM_BASE_URL or "https://api.deepinfra.com/v1/openai"}
+_KEYS = {"openai": OPENAI_API_KEY, "groq": GROQ_API_KEY, "gemini": GEMINI_API_KEY,
+         "local": os.getenv("LMSTUDIO_API_KEY", "lm-studio"),       # LM Studio ignores the key, but the client needs one
+         "lmstudio": os.getenv("LMSTUDIO_API_KEY", "lm-studio"),
+         "custom": CUSTOM_API_KEY or "x", "deepinfra": CUSTOM_API_KEY or "x"}
 _clients = {_use: openai_client}
 _clients_lock = threading.Lock()
 
@@ -260,6 +306,8 @@ def chat(
     exponential back-off. Raises BudgetExceeded when the daily cap is hit.
     """
     client, prov, model = _route(model or LLM_REASONING)
+    if prov in ("local", "custom"):
+        extra.setdefault("timeout", float(os.getenv("LOCAL_TIMEOUT", "600")))   # local generation can be slow
     kwargs = {"model": model, "messages": messages, **extra}
     if temperature is not None and not _NO_TEMPERATURE.match(model):
         kwargs["temperature"] = temperature
@@ -309,8 +357,10 @@ def chat(
                        "latency_ms": int((time.time() - t0) * 1000), "attempt": attempt + 1})
             if "insufficient_quota" in msg or "no credits remaining" in msg or "exceeded your current quota" in msg:
                 break                                     # retrying cannot help: the account is out of credit
-            if json_mode and "response_format" in msg and "response_format" in kwargs:
-                kwargs.pop("response_format", None)      # provider/model without JSON mode
+            # Local/cheap endpoints often reject response_format with a 400 whose body we don't always see.
+            if "response_format" in kwargs and ("response_format" in msg or "400" in msg or "unsupported" in msg
+                                                 or exc.__class__.__name__ == "BadRequestError"):
+                kwargs.pop("response_format", None)      # retry once in plain mode, then parse leniently
                 continue
             if "invalid_api_key" in msg or "incorrect api key" in msg or "401" in msg[:40]:
                 break

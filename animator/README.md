@@ -45,7 +45,7 @@ read the way a teacher says them: "epsilon naught", "metres per second squared",
 
 ## 3. Build the training data (laptop, uses your API key)
 ```
-python -m finetune.build_dataset --n 1500 --from-jeeqgen data/jeeqgen.db
+python -m finetune.build_animator_dataset --n 1500 --from-jeeqgen data/jeeqgen.db
 ```
 - A strong teacher (`openai:gpt-5.4` by default; `--teacher groq:openai/gpt-oss-120b` is cheaper) writes JEE
   questions for every chapter. It mixes in your real JEEQGen questions, then writes a SceneSpec for each one.
@@ -100,4 +100,4 @@ but fails the checks more often, which is what the fine-tune fixes.
 | `animator/examples/*.json` | 5 hand-made scenes (mechanics, electrostatics, optics, SN2, 3D geometry) |
 | `animator/worker.py` | remote render worker for Colab or the laptop |
 | `web/animate.py` | JEEQGen endpoints + cache; button in `templates/result.html` |
-| `finetune/build_dataset.py`, `make_bundle.py`, `*.ipynb` | data, Colab fine-tune, Colab render |
+| `finetune/build_animator_dataset.py`, `make_bundle.py`, `*.ipynb` | data, Colab fine-tune, Colab render |
