@@ -91,10 +91,12 @@ COOKIE = "jeeqgen_session"
 # ── usage metering + Maruti (owner's monitor) ───────────────────────────────
 from web import metering, backup                      # noqa: E402
 from web.maruti import router as maruti_router        # noqa: E402
+from web.animate import router as animate_router
 
 metering.init()
 backup.start(DATA_DIR)
 app.include_router(maruti_router)
+app.include_router(animate_router)
 
 
 def _user_from_scope(scope) -> str:
@@ -354,7 +356,8 @@ def _run_generation(job, username, goal, subject, chemistry_subsubject, topics_l
     # Never show a question with a CONTENT flaw (contradiction, missing data, ambiguous, no agreed answer).
     # Ones that only missed the difficulty band are kept, with the "couldn't fully verify" note.
     _FATAL = ("contradictory", "missing data", "not uniquely", "disagreed", "not well-posed", "could not be solved",
-              "definite answer", "numerical methods", "inconsistent", "outside the syllabus")
+              "definite answer", "numerical methods", "inconsistent", "outside the syllabus",
+              "physically invalid")
     keep = [i for i, v in enumerate(ver) if v.get("verified") is not False or
             not any(f in " ".join(v.get("reasons", [])).lower() for f in _FATAL)]
     withheld = len(final_list) - len(keep)
@@ -376,10 +379,16 @@ def _run_generation(job, username, goal, subject, chemistry_subsubject, topics_l
             "verified": v.get("verified"), "reasons": v.get("reasons", []),
             "confidence": (ref or {}).get("confidence"), "answer_type": wf.get("expected_answer_form", ""),
             "exercises": v.get("exercises_weaknesses", []),
+            "difficulty": (v.get("difficulty") or {}).get("score"),
             "hints": _make_hints(wf),
         })
     store_questions(username, goal, subject, final_list)
     save_last_generation(username, goal, subject, topics_list, final_list, scores, meta)
+    try:                                   # start the 3D explainer clips now, so they're ready while the user reads
+        from web.animate import enqueue_batch
+        enqueue_batch(final_list, subject, ", ".join(topics_list) if isinstance(topics_list, list) else str(topics_list or ""))
+    except Exception as exc:
+        print(f"[animate] could not queue clips: {exc}", flush=True)
     n_ok = sum(1 for m in meta if m["verified"])
     return {"redirect": "/last-questions", "count": len(final_list), "verified": n_ok, "withheld": withheld}
 

@@ -54,7 +54,7 @@
             <tr><td>{{ 'Final' if k == 'overall' else k }}</td>
               <td>{{ (analysis.student_answers or {}).get(k, '—') }}</td>
               <td>{{ (analysis.reference_answers or {}).get(k, '—') }}</td>
-              <td class="{{ 'ok-text' if c.result == 'match' else 'bad-text' }}">{{ '✓ match' if c.result == 'match' else '✗ differs' }}</td></tr>
+              <td class="{{ 'ok-text' if c.result == 'match' else 'bad-text' }}" title="{{ c.reason }}">{{ '✓ match' if c.result == 'match' else ('◐ value right, direction wrong' if c.result == 'partial' else '✗ differs') }}</td></tr>
           {% endfor %}
         </table>
       </section>

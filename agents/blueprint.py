@@ -17,6 +17,7 @@ from config.llm import ContextPool as ThreadPoolExecutor
 from typing import Dict, List, Optional
 
 from config.llm import chat, LLM_REASONING, role_model
+from agents.direction import compare_direction, has_direction
 from agents.equivalence import answers_equivalent
 from prompts.blueprint import (
     build_workflow_system_prompt,
@@ -112,6 +113,8 @@ def _cmp_parts(a: dict, b: dict) -> Dict[str, Optional[bool]]:
         compound = any(len(t) > 40 or "\n" in t or ";" in t or "(b)" in t for t in (xa, xb))
         if r is None or (r is False and compound):   # descriptive / multi-part / option answers: semantic check
             r = _semantic_same(xa, xb)
+        if r is True and has_direction(xa) and has_direction(xb) and compare_direction(xa, xb) is False:
+            r = False                       # same magnitude, opposite directions: the solvers disagree
         out[k] = r
     return out
 

@@ -1,0 +1,144 @@
+{
+ "question": "Find the point where the line (x-1)/2 = (y+1)/1 = (z-2)/-1 meets the plane x + y + z = 6, and the angle between the line and the plane.",
+ "title": "Where a line meets a plane",
+ "subject": "maths",
+ "view": "iso",
+ "objects": [
+  {
+   "id": "axes",
+   "type": "axes",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "size": 3.5
+  },
+  {
+   "id": "P",
+   "type": "plane3d",
+   "point": [
+    2,
+    2,
+    2
+   ],
+   "normal": [
+    1,
+    1,
+    1
+   ],
+   "size": 5,
+   "color": "cyan",
+   "label": "x + y + z = 6"
+  },
+  {
+   "id": "n",
+   "type": "arrow",
+   "from": [
+    2,
+    2,
+    2
+   ],
+   "to": [
+    2.8,
+    2.8,
+    2.8
+   ],
+   "color": "green",
+   "label": "n"
+  },
+  {
+   "id": "A",
+   "type": "point",
+   "pos": [
+    1,
+    -1,
+    2
+   ],
+   "color": "yellow",
+   "label": "(1, -1, 2)"
+  },
+  {
+   "id": "L",
+   "type": "line",
+   "from": [
+    -1,
+    -2,
+    3
+   ],
+   "to": [
+    7,
+    2,
+    -1
+   ],
+   "color": "orange",
+   "label": "line"
+  },
+  {
+   "id": "X",
+   "type": "point",
+   "pos": [
+    5,
+    1,
+    0
+   ],
+   "color": "red",
+   "label": "?"
+  }
+ ],
+ "beats": [
+  {
+   "say": "Here is the plane x plus y plus z equals six, with its normal vector.",
+   "show": [
+    "axes",
+    "P",
+    "n"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "n"
+    }
+   ],
+   "camera": "orbit"
+  },
+  {
+   "say": "A line passes through the point one, minus one, two, with direction two, one, minus one.",
+   "show": [
+    "A",
+    "L"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "L"
+    }
+   ]
+  },
+  {
+   "say": "Watch the line pierce the plane at one point.",
+   "do": [
+    {
+     "act": "pulse",
+     "id": "A"
+    }
+   ],
+   "camera": "side"
+  },
+  {
+   "say": "Find that point, and the angle between the line and the plane.",
+   "show": [
+    "X"
+   ],
+   "do": [
+    {
+     "act": "pulse",
+     "id": "X"
+    }
+   ],
+   "camera": "zoom",
+   "target": "X"
+  }
+ ],
+ "goal": "Intersection point and the line-plane angle"
+}

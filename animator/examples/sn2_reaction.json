@@ -1,0 +1,201 @@
+{
+ "question": "Explain the stereochemical outcome when (R)-2-bromobutane reacts with aqueous NaOH by an SN2 mechanism. What is the configuration of the product?",
+ "title": "SN2 attack on 2-bromobutane",
+ "subject": "chemistry",
+ "view": "front",
+ "objects": [
+  {
+   "id": "C",
+   "type": "atom",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "element": "C"
+  },
+  {
+   "id": "Br",
+   "type": "atom",
+   "pos": [
+    1.6,
+    0,
+    0
+   ],
+   "element": "Br",
+   "size": 0.5
+  },
+  {
+   "id": "H",
+   "type": "atom",
+   "pos": [
+    -0.55,
+    0,
+    0.95
+   ],
+   "element": "H"
+  },
+  {
+   "id": "Me",
+   "type": "atom",
+   "pos": [
+    -0.55,
+    0.85,
+    -0.5
+   ],
+   "element": "C",
+   "label": "CH3"
+  },
+  {
+   "id": "Et",
+   "type": "atom",
+   "pos": [
+    -0.55,
+    -0.85,
+    -0.5
+   ],
+   "element": "C",
+   "label": "C2H5"
+  },
+  {
+   "id": "b1",
+   "type": "bond",
+   "a": "C",
+   "b": "Br"
+  },
+  {
+   "id": "b2",
+   "type": "bond",
+   "a": "C",
+   "b": "H"
+  },
+  {
+   "id": "b3",
+   "type": "bond",
+   "a": "C",
+   "b": "Me"
+  },
+  {
+   "id": "b4",
+   "type": "bond",
+   "a": "C",
+   "b": "Et"
+  },
+  {
+   "id": "OH",
+   "type": "atom",
+   "pos": [
+    -3.0,
+    0,
+    0
+   ],
+   "element": "O",
+   "label": "OH",
+   "charge": "−"
+  },
+  {
+   "id": "push",
+   "type": "arrow_curly",
+   "from": [
+    -2.6,
+    0,
+    0.2
+   ],
+   "to": [
+    -0.4,
+    0,
+    0.1
+   ],
+   "color": "pink"
+  },
+  {
+   "id": "tag",
+   "type": "label",
+   "pos": [
+    0,
+    0,
+    1.9
+   ],
+   "text": "(R)-2-bromobutane",
+   "color": "white"
+  },
+  {
+   "id": "ask",
+   "type": "label",
+   "pos": [
+    0,
+    0,
+    -1.6
+   ],
+   "text": "product: R or S ?",
+   "color": "yellow"
+  }
+ ],
+ "beats": [
+  {
+   "say": "Here is R two bromobutane, with bromine on the chiral carbon.",
+   "show": [
+    "C",
+    "Br",
+    "H",
+    "Me",
+    "Et",
+    "tag"
+   ],
+   "camera": "orbit"
+  },
+  {
+   "say": "A hydroxide ion comes in from the side directly opposite the bromine.",
+   "show": [
+    "OH"
+   ],
+   "do": [
+    {
+     "act": "move",
+     "id": "OH",
+     "to": [
+      -2.2,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "say": "It attacks the carbon as bromide leaves, all in one step.",
+   "show": [
+    "push"
+   ],
+   "do": [
+    {
+     "act": "grow",
+     "id": "push"
+    },
+    {
+     "act": "move",
+     "id": "Br",
+     "to": [
+      3.0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "say": "What is the configuration of the alcohol formed, and why?",
+   "show": [
+    "ask"
+   ],
+   "do": [
+    {
+     "act": "pulse",
+     "id": "ask"
+    }
+   ],
+   "camera": "zoom",
+   "target": "C"
+  }
+ ],
+ "goal": "Configuration of the product and why"
+}

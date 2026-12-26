@@ -32,6 +32,8 @@ _SOLVER_COMMON = (
     "sign slips are the commonest errors. Check units/dimensions and one limiting case.\n"
     "- Give each final answer twice: \"parts\" (LaTeX/human form) and \"parts_plain\" (ASCII that a computer "
     "algebra system can parse, e.g. 2*pi*sqrt(L/g), 3.2e5, B). Use plain numbers with units omitted in parts_plain.\n"
+    "- If the question asks for a direction, sense or sign, state it in words in \"parts\" (e.g. \"..., directed "
+    "away from the centre (+x)\") and keep only the value in parts_plain.\n"
     "- Never copy an answer from a hint; derive it.\n\n"
     "Return ONLY valid JSON:\n"
     '{"well_posed": true, "issues": "", '

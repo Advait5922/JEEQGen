@@ -1,0 +1,6 @@
+# "Watch the scenario" clips (python -m animator / JEEQGEN_ANIMATOR=local)
+kokoro-onnx>=0.4      # offline Kokoro-82M voice (CPU, ~350 MB model downloaded on first use)
+numpy
+imageio-ffmpeg        # ffmpeg binary, if ffmpeg isn't on PATH
+openai>=1.40          # talks to LM Studio / any OpenAI-compatible scene writer
+# Blender 4.2+ installed normally (recommended), or:  pip install bpy   (Python 3.11 for 4.x, 3.13 for 5.x)

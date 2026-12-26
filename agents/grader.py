@@ -23,6 +23,7 @@ from typing import Dict, List, Optional
 
 from config.llm import chat, LLM_REASONING, LLM_VISION, LLM_PROVIDER
 from agents.equivalence import answers_equivalent
+from agents.direction import asks_direction, compare_direction, has_direction, split_value_direction
 from agents.imageprep import prepare_image
 from agents.labels import canonicalize, label_key
 from prompts.grading import TRANSCRIBE_SYSTEM, JUDGE_SYSTEM, VERIFY_SYSTEM
@@ -171,6 +172,20 @@ def _deterministic_hints(ref: dict, student_final: dict) -> Dict[str, Optional[b
     return out
 
 
+def _direction_ok(k: str, final_answers: dict, reference: dict, judged_part: dict) -> Optional[bool]:
+    """Direction check for one part: rules on the student's written answer first, then the judge's call."""
+    sv = final_answers.get(k)
+    if sv is None and len(reference.get("parts", {})) == 1 and len(final_answers) == 1:
+        sv = next(iter(final_answers.values()))
+    ref_dir = split_value_direction(str(reference["parts"][k]))[1]
+    if sv and has_direction(str(sv)):
+        d = compare_direction(split_value_direction(str(sv))[1], ref_dir)
+        if d is not None:
+            return d
+    jd = str(judged_part.get("direction") or "").lower()
+    return {"same": True, "opposite": False, "missing": False}.get(jd)
+
+
 def judge_transcript(question: str, subject: str, goal: str, transcript: dict,
                      reference: dict, workflow: dict | None, prior_labels: List[str]) -> dict:
     hints = _deterministic_hints(reference, transcript.get("final_answers") or {})
@@ -231,6 +246,8 @@ def decide_verdict(*, has_attempt: bool, legibility: float, part_status: Dict[st
     n = len(statuses)
     n_match = sum(1 for s in statuses if s == "match")
 
+    n_partial = sum(1 for s in statuses if s == "partial")
+
     if n_match == n:
         flawed = any((e.get("error_type") or "") in _REASONING_ERRORS for e in confirmed_fatal)
         return "partially_correct" if flawed else "correct"
@@ -238,7 +255,7 @@ def decide_verdict(*, has_attempt: bool, legibility: float, part_status: Dict[st
     if ref_confidence in {"low", "none"} or not well_posed:
         return "uncertain"          # we can't tell who is right - never penalise on a doubtful reference
 
-    if n_match > 0:
+    if n_match > 0 or n_partial > 0:    # e.g. right magnitude, wrong direction
         return "partially_correct"
     # JEE gives no marks for a wrong final answer, however good the method. A right method with a
     # slip is still "incorrect"; the result carries `slip_only` so the UI can say "one slip cost you this".
@@ -286,6 +303,7 @@ def grade_transcript(question: str, subject: str, goal: str, transcript: dict,
     # ── part statuses: judge first, deterministic checker overrides when decisive ──
     part_status: Dict[str, str] = {}
     comparison: Dict[str, dict] = {}
+    needs_dir = asks_direction(question)
     jparts = judged.get("parts") if isinstance(judged.get("parts"), dict) else {}
     for k in (reference.get("parts") or {}):
         jp = jparts.get(k) or (next(iter(jparts.values())) if len(jparts) == 1 and len(reference["parts"]) == 1 else {}) or {}
@@ -301,9 +319,16 @@ def grade_transcript(question: str, subject: str, goal: str, transcript: dict,
         student_has = (k in fa) or (len(reference["parts"]) == 1 and bool(fa))
         if status == "differ" and not student_has and det is None:
             status = "missing"
+        reason = str(jp.get("reason") or "")
+        # value right but direction / sign wrong or missing -> partly right, never a full match
+        if status == "match" and needs_dir and has_direction(str(reference["parts"][k])):
+            dok = _direction_ok(k, fa, reference, jp)
+            if dok is False:
+                status = "partial"
+                reason = (reason + " " if reason else "") + "The value is right but the direction is wrong or missing."
         part_status[k] = status
-        comparison[k] = {"result": "match" if status == "match" else "differ",
-                         "status": status, "reason": str(jp.get("reason") or ""),
+        comparison[k] = {"result": {"match": "match", "partial": "partial"}.get(status, "differ"),
+                         "status": status, "reason": reason,
                          "deterministic": det}
         if jp.get("student_answer") and k not in out["student_answers"]:
             out["student_answers"][k] = str(jp["student_answer"])

@@ -1,0 +1,28 @@
+{
+  "_how_to": [
+    "Each case runs through the full verifier (two solvers, audit, rubric, quick-solver probe, difficulty gate).",
+    "label: 'generated' for JEEQGen output, 'pyq' for a real JEE Advanced past-paper question (calibration).",
+    "expect (optional): 'too_easy' or 'pass' - the script reports whether the gate agreed.",
+    "Add 3-5 real JEE Advanced questions from your own material with label 'pyq' and expect 'pass': if the gate",
+    "rejects real papers, lower JEEQGEN_DIFF_MIN_AVG_ADV / JEEQGEN_DIFF_MIN_NOVELTY_ADV until they pass.",
+    "review_q1 / review_q2 are reconstructed from the ChatGPT review; paste JEEQGen's exact text for an exact re-test."
+  ],
+  "cases": [
+    {
+      "id": "review_q1",
+      "label": "generated",
+      "goal": "JEE Advanced",
+      "subject": "Physics",
+      "expect": "too_easy",
+      "question": "Two long coaxial conducting cylinders of radii \\(a\\) and \\(b\\) (\\(b > a\\)) have the space between them completely filled with a dielectric of dielectric constant \\(\\kappa\\). Neglecting edge effects, find the capacitance per unit length of the system. Express your answer in terms of \\(a\\), \\(b\\), \\(\\kappa\\) and \\(\\epsilon_0\\)."
+    },
+    {
+      "id": "review_q2",
+      "label": "generated",
+      "goal": "JEE Advanced",
+      "subject": "Physics",
+      "expect": "",
+      "question": "A conducting sphere of radius \\(R\\) carries a charge \\(Q\\). It is surrounded by a concentric thin spherical shell of radius \\(2R\\) that carries a uniform surface charge density \\(\\sigma\\). The region \\(R < r < 2R\\) is completely filled with a dielectric of dielectric constant \\(\\kappa\\); outside the shell is vacuum. Find the magnitude of the electric field at a distance \\(r = 3R\\) from the centre. Express your answer in terms of \\(Q\\), \\(\\sigma\\), \\(R\\) and \\(\\epsilon_0\\)."
+    }
+  ]
+}

@@ -52,6 +52,9 @@ JUDGE_SYSTEM = (
     "'critical': true only then.\n"
     "7. If the reference confidence is 'low' or 'medium', the reference itself may be wrong: when the student "
     "disagrees, re-derive the part yourself and say who is right in that part's reason.\n"
+    "7b. If the question asks for a DIRECTION, sense or sign, the value and the direction are graded separately: "
+    "set the part's 'direction' to same|opposite|missing (look through the whole transcript, not just the boxed "
+    "answer, and interpret unit vectors using the question's geometry). A part is 'match' only if both agree.\n"
     "8. 'method_correct' = true only if the student's governing principles and setup are right and the only "
     "problems are arithmetic / sign / unit slips.\n"
     "9. 'skill_label' = a short (2-6 words), reusable description of the SKILL that failed, written so the same "
@@ -61,7 +64,7 @@ JUDGE_SYSTEM = (
     "visibly applies that exact skill correctly; quote the transcript line as evidence and copy the label "
     "verbatim.\n\n"
     "Return ONLY valid JSON:\n"
-    '{"parts": {"overall": {"student_answer": "...", "status": "match|differ|missing|unclear", "reason": "..."}}, '
+    '{"parts": {"overall": {"student_answer": "...", "status": "match|differ|missing|unclear", "direction": "same|opposite|missing|n/a", "reason": "..."}}, '
     '"errors": [{"step_id": "S3", "student_quote": "verbatim text", '
     '"error_type": "conceptual|calculation|sign|formula|unit|setup", "severity": "fatal|minor", '
     '"what_student_did": "...", "what_should_have_been": "...", "why_wrong": "...", "skill_label": "..."}], '
