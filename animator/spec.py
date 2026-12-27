@@ -119,6 +119,22 @@ def _unit(v):
     return [x / n for x in v]
 
 
+def best_view(spec: dict) -> str:
+    """The camera view with no visibility problems: the requested one if it is fine, otherwise the view that
+    matches the rotations (rotate about y -> front, x -> side, z -> top), otherwise any clean view."""
+    want = spec.get("view") if spec.get("view") in VIEW_DIRS else "iso"
+    if not visibility_problems(dict(spec, view=want)):
+        return want
+    axes = [a.get("axis") for b in spec.get("beats") or [] if isinstance(b, dict)
+            for a in (b.get("do") or []) if isinstance(a, dict) and a.get("act") == "rotate"]
+    prefer = {"y": "front", "x": "side", "z": "top"}
+    order = [prefer[a] for a in axes if a in prefer] + ["front", "side", "iso", "top"]
+    for v in order:
+        if not visibility_problems(dict(spec, view=v)):
+            return v
+    return want
+
+
 def visibility_problems(spec: dict) -> List[str]:
     """Geometry that is valid but would read badly on screen: a rod pointing straight at the camera (a dot), or a
     rod rotated about an axis lying in the screen plane (it swings toward the camera instead of across the screen)."""

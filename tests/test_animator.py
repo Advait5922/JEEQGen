@@ -429,3 +429,13 @@ class WorkerConnect(unittest.TestCase):
         r = self._post(self.URL)
         self.assertEqual(r.status_code, 400)
         self.assertIn("token", r.json()["error"])
+
+
+class AutoView(unittest.TestCase):
+    def test_bad_camera_angle_is_switched_not_retried(self):
+        sp = {"title": "t", "goal": "g", "view": "side",
+              "objects": [{"id": "rod", "type": "rod", "from": [0, 0, 1], "to": [1, 0, 1]}],
+              "beats": [{"say": "x", "do": [{"act": "rotate", "id": "rod", "axis": "y", "deg": 90}]}]}
+        self.assertTrue(S.visibility_problems(sp))
+        self.assertEqual(S.best_view(sp), "front")
+        self.assertEqual(S.visibility_problems(dict(sp, view="front")), [])
