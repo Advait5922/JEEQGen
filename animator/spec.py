@@ -109,6 +109,45 @@ ACTIONS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...], str]] = {
 
 CAMERAS = ("orbit", "zoom", "front", "side", "top", "iso", "hold")
 VIEWS = ("iso", "front", "side", "top")
+# where the camera sits, as a direction from the scene centre (same as the renderer's VIEW_DIRS)
+VIEW_DIRS = {"iso": (0.75, -1.15, 0.7), "front": (0.0, -1.0, 0.18), "side": (1.0, -0.05, 0.18), "top": (0.0, -0.12, 1.0)}
+LINEAR = ("rod", "arrow", "spring", "dimension", "line")
+
+
+def _unit(v):
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def visibility_problems(spec: dict) -> List[str]:
+    """Geometry that is valid but would read badly on screen: a rod pointing straight at the camera (a dot), or a
+    rod rotated about an axis lying in the screen plane (it swings toward the camera instead of across the screen)."""
+    view = spec.get("view", "iso") if spec.get("view") in VIEW_DIRS else "iso"
+    cam = _unit(VIEW_DIRS[view])
+    out, kinds = [], {}
+    for o in spec.get("objects") or []:
+        if not isinstance(o, dict):
+            continue
+        kinds[o.get("id")] = o.get("type")
+        if o.get("type") in LINEAR and isinstance(o.get("from"), list) and isinstance(o.get("to"), list):
+            try:
+                d = [float(b) - float(a) for a, b in zip(o["from"], o["to"])]
+            except (TypeError, ValueError):
+                continue
+            if sum(x * x for x in d) > 1e-9 and abs(sum(a * b for a, b in zip(_unit(d), cam))) > 0.92:
+                out.append(f"{o.get('id')} ({o.get('type')}) points straight at the camera in the '{view}' view, so it "
+                           f"looks like a dot; lay it across the screen instead")
+    if view == "iso":
+        return out
+    best = "xyz"[max(range(3), key=lambda i: abs(cam[i]))]
+    for b in spec.get("beats") or []:
+        for a in (b.get("do") or []) if isinstance(b, dict) else []:
+            if isinstance(a, dict) and a.get("act") == "rotate" and kinds.get(a.get("id")) in ("rod", "arrow"):
+                ax = a.get("axis")
+                if ax in ("x", "y", "z") and ax != best:
+                    out.append(f"rotating {a.get('id')} about {ax} in the '{view}' view swings it toward the camera; "
+                               f"rotate about {best} so it swings across the screen")
+    return out
 SUBJECTS = ("physics", "chemistry", "maths")
 
 _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,23}$")
@@ -345,6 +384,7 @@ def validate(spec: Any, answer: Optional[str] = None) -> List[str]:
         leak = answer_leak(spec, answer)
         if leak:
             errs.append(f"gives away the answer ({leak}) - describe the set-up and the task only")
+    errs += visibility_problems(spec)
     return errs
 
 

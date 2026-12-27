@@ -735,7 +735,8 @@ async function loadWorker() {
 }
 const wkPost = async (body, msg) => {
   const r = await fetch('/maruti/api/animator/worker', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  const j = await r.json(); if (!r.ok) return toast('⚠️ ' + (j.detail || r.status));
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) return toast('⚠️ ' + (j.error || j.detail || ('error ' + r.status)));
   toast(body.connect ? (j.connected ? '✓ Colab GPU connected' : '⚠️ Saved, but the worker did not answer – is the notebook still running?') : msg); loadWorker();
 };
 $('#wkSave').onclick = () => { const v = $('#wkIn').value.trim(); if (v) wkPost({connect: v}); $('#wkIn').value = ''; };

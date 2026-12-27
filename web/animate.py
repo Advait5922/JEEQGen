@@ -11,6 +11,7 @@ Clips are cached by question text in DATA_DIR/animations, so each question is re
 """
 import json
 import os
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -273,14 +274,16 @@ def avg_clip_seconds() -> float:
         init_runs()
         with metering._conn() as c:
             src = "worker" if (mode() == "remote" or _alive["ok"]) else "local"
+            gpu = (_alive.get("info") or {}).get("gpu") or "" if src == "worker" else ""
             row = c.execute("SELECT avg(t_total), count(*) FROM (SELECT t_total FROM animation_runs WHERE ok=1 AND "
-                            "t_total>0 AND source=? ORDER BY ts DESC LIMIT 20)", (src,)).fetchone()
+                            "t_total>0 AND source=? AND (?='' OR gpu=?) ORDER BY ts DESC LIMIT 20)", (src, gpu, gpu)).fetchone()
         if row and row[1]:
             v = float(row[0]) + (10.0 if src == "worker" else 0.0)       # + download from the worker
     except Exception:
         v = None
-    if not v:
-        v = 150.0 if (mode() == "remote" or _alive["ok"]) else 420.0    # measured: L4 ~2.5 min; laptop CPU much slower
+    if not v:                                                           # measured defaults per machine
+        g = str((_alive.get("info") or {}).get("gpu") or "")
+        v = (380.0 if "T4" in g else 150.0) if (mode() == "remote" or _alive["ok"]) else 420.0
     _avg_cache.update(t=now, v=v)
     return v
 
@@ -427,8 +430,17 @@ async def set_worker(request: Request):
         raise HTTPException(status_code=401, detail="owner only")
     url, tok = str(body.get("url") or "").strip(), str(body.get("token") or "").strip()
     if body.get("connect"):
-        parts = str(body["connect"]).split()
-        url, tok = (parts + ["", ""])[:2]
+        # accept whatever was copied from the notebook (the line, the whole output block, extra spaces/newlines)
+        raw = str(body["connect"])
+        m = re.search(r"https://[A-Za-z0-9.-]+\.trycloudflare\.com|https://[^\s]+", raw)
+        url = m.group(0).rstrip("/.,") if m else ""
+        rest = raw.replace(m.group(0), " ") if m else raw
+        toks = [t for t in re.findall(r"[A-Za-z0-9_-]{24,}", rest)]
+        tok = toks[-1] if toks else ""
+        if not url:
+            raise HTTPException(status_code=400, detail="No https://… address found. Copy the whole line the notebook printed.")
+        if not tok:
+            raise HTTPException(status_code=400, detail="The address came through but not the token after it. Use the notebook's Copy button, or copy the whole line.")
     if url and not url.startswith("https://"):
         raise HTTPException(status_code=400, detail="worker URL must start with https://")
     metering.update_settings({"animator_worker_url": url.rstrip("/"), "animator_worker_token": tok})

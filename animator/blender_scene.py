@@ -336,7 +336,7 @@ def _geometry_points(right, up):
     """Sample points (screen u, v, weight) covering every visible mesh and curve: vertices, filled faces, curve
     lines. A label's cost is how many of these it would hide."""
     bpy.context.view_layer.update()
-    pts = []
+    pts = [(q.dot(right), q.dot(up), 1.0) for q in swept_points(CTX.spec)] if getattr(CTX, "spec", None) else []
     for ob in bpy.context.scene.objects:
         if ob.type not in ("MESH", "CURVE") or ob.name.startswith(("hudbg", "dot", "lblbg", "lead")):
             continue
@@ -427,7 +427,26 @@ def place_callouts():
         bg.location = (loc.x, loc.y, -0.02)   # a soft dark plate behind the text keeps it readable on anything
         if (Vector((u, v)) - Vector((au, av))).length > max(hw, hh) * 1.3 + 0.2:
             tip = world - (right * (u - au) + up * (v - av)).normalized() * hh   # stop at the plate's edge
-            poly_curve("lead", [c["anchor"], tip], 0.008 * CTX.ls, mat("grey", emission=1.2), holder, c["g"].location)
+            turns = {a.get("id") for b in (CTX.spec or {}).get("beats") or [] for a in (b.get("do") or [])
+                     if isinstance(a, dict) and a.get("act") in ("rotate", "spin")}
+            # touch the object itself; for objects that turn, touch the pivot, the one point that stays put
+            end = c["g"].location.copy() if c["g"].name in turns else (_nearest_on(c["g"], tip) or c["anchor"])
+            poly_curve("lead", [end, tip], 0.008 * CTX.ls, mat("grey", emission=1.2), holder, c["g"].location)
+
+
+def _nearest_on(g, p):
+    """Closest vertex of the object's own meshes to point p (world), for leader lines that end on the object."""
+    best, bd = None, 1e9
+    for ob in [g] + list(g.children_recursive):
+        if ob.type != "MESH" or ob.name.startswith(("lblbg", "lead", "dot")) or ob.parent is CTX.cam:
+            continue
+        M, vs = ob.matrix_world, ob.data.vertices
+        for i in range(0, len(vs), max(1, len(vs) // 200)):
+            q = M @ vs[i].co
+            d = (q - p).length
+            if d < bd:
+                best, bd = q, d
+    return best
 
 
 def label_for(g, o, offset):
@@ -973,8 +992,33 @@ VIEW_DIRS = {"iso": Vector((0.75, -1.15, 0.7)), "front": Vector((0.0, -1.0, 0.18
              "side": Vector((1.0, -0.05, 0.18)), "top": Vector((0.0, -0.12, 1.0))}
 
 
+def swept_points(spec, per_metre=12):
+    """Where rotated rods/arrows will pass during the clip (their arc), so the camera frames the whole motion
+    and labels are placed clear of it, not just clear of the starting pose."""
+    from mathutils import Matrix
+    objs = {o.get("id"): o for o in spec.get("objects") or []}
+    out = []
+    for b in spec.get("beats") or []:
+        for a in b.get("do") or []:
+            o = objs.get(a.get("id")) if isinstance(a, dict) else None
+            if not o or a.get("act") != "rotate" or o.get("type") not in ("rod", "arrow") or "from" not in o or "to" not in o:
+                continue
+            p0, p1 = Vector(o["from"]), Vector(o["to"])
+            L = (p1 - p0).length
+            deg = float(a.get("deg", 90))
+            ax = a.get("axis", "z") if a.get("axis") in ("x", "y", "z") else "z"
+            n = max(6, int(abs(math.radians(deg)) * L * per_metre))
+            for i in range(n + 1):
+                R = Matrix.Rotation(math.radians(deg) * i / n, 4, ax.upper())
+                end = p0 + (R @ (p1 - p0))
+                for j in range(1, 5):
+                    out.append(p0 + (end - p0) * (j / 4))
+    return out
+
+
 def scene_bounds(spec):
     pts = []
+    pts += swept_points(spec)
     for o in spec["objects"]:
         for k in ("pos", "from", "to", "at", "point"):
             if k in o:
@@ -989,7 +1033,7 @@ def scene_bounds(spec):
         return Vector(), 3.0
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    return (lo + hi) / 2, max(1.5, (hi - lo).length / 2)
+    return (lo + hi) / 2, max(1.0, (hi - lo).length / 2)
 
 
 def setup_camera(spec):
@@ -1006,7 +1050,7 @@ def setup_camera(spec):
     tr.target, tr.track_axis, tr.up_axis = tgt, "TRACK_NEGATIVE_Z", "UP_Y"
     CTX.cam, CTX.cam_target = cam, tgt
     CTX.view = spec.get("view", "iso")
-    CTX.center, CTX.dist = center, radius * 2.6 + 2.5          # room for the caption bars top and bottom
+    CTX.center, CTX.dist = center, radius * 2.3 + 1.8          # tight on the objects, room for the caption bars
     CTX.ls = max(1.0, min(1.5, CTX.dist / 10.0))
     cam.location = center + VIEW_DIRS[spec.get("view", "iso")].normalized() * CTX.dist
     # lights: key + rim, both soft

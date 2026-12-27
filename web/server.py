@@ -203,7 +203,7 @@ def _trial(action: str, username: str | None):
 
 @app.exception_handler(HTTPException)
 async def _http_exc(request: Request, exc: HTTPException):
-    wants_json = "application/json" in (request.headers.get("accept") or "") or request.url.path.startswith(("/api/", "/quick-check", "/hint", "/submit-solution", "/regrade", "/solve-detailed"))
+    wants_json = "application/json" in (request.headers.get("accept") or "") or request.url.path.startswith(("/api/", "/maruti/api/", "/quick-check", "/hint", "/submit-solution", "/regrade", "/solve-detailed"))
     if wants_json:
         return JSONResponse({"error": exc.detail, "ok": False}, status_code=exc.status_code)
     return _render_template("error.html", {"request": request, "message": exc.detail, "code": exc.status_code,
