@@ -390,3 +390,42 @@ class ColabWorkerRouting(unittest.TestCase):
             r = c.post("/api/animator/worker", json={"connect": "https://x.trycloudflare.com tok"})
             self.assertEqual(r.status_code, 401)
         self.assertIn("connected", c.get("/api/animator/worker").json())
+
+
+class Visibility(unittest.TestCase):
+    def test_rod_pointing_at_camera_and_wrong_axis_are_flagged(self):
+        bad = {"title": "t", "goal": "g", "view": "front",
+               "objects": [{"id": "rod1", "type": "rod", "from": [0, 0, 1], "to": [0, 1, 1]}],
+               "beats": [{"say": "x", "do": [{"act": "rotate", "id": "rod1", "axis": "z", "deg": -90}]}]}
+        msgs = S.visibility_problems(bad)
+        self.assertTrue(any("points straight at the camera" in m for m in msgs))
+        self.assertTrue(any("rotate about y" in m for m in msgs))
+        good = dict(bad, objects=[{"id": "rod1", "type": "rod", "from": [0, 0, 1], "to": [1, 0, 1]}],
+                    beats=[{"say": "x", "do": [{"act": "rotate", "id": "rod1", "axis": "y", "deg": 90}]}])
+        self.assertEqual(S.visibility_problems(good), [])
+
+
+class WorkerConnect(unittest.TestCase):
+    URL = "https://example-test-worker.trycloudflare.com"
+    TOK = "TESTTOKEN_aaaaaaaaaaaaaaaaaaaaaa"            # made-up, 32 chars
+
+    def _post(self, text):
+        from fastapi.testclient import TestClient
+        import web.server as srv
+        import web.maruti as mm
+        import web.animate as A
+        with patch.object(mm, "_is_owner", lambda r: True), patch.object(A, "worker_alive", lambda force=False: False):
+            return TestClient(srv.app).post("/maruti/api/animator/worker", json={"connect": text})
+
+    def test_whole_output_block_is_parsed(self):
+        import web.metering as M
+        r = self._post(f"=== Paste this line ===\n\n {self.URL}  {self.TOK}\n")
+        self.assertEqual(r.status_code, 200, r.text)
+        st = M.get_settings()
+        self.assertEqual(st["animator_worker_url"], self.URL)
+        self.assertEqual(st["animator_worker_token"], self.TOK)
+
+    def test_address_without_token_is_refused(self):
+        r = self._post(self.URL)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("token", r.json()["error"])
