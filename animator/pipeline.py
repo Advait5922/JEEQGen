@@ -33,7 +33,7 @@ except ImportError:
     pass
 from animator import prompt as P
 from animator.schema import response_format
-from animator.spec import extract_json, normalize, validate
+from animator.spec import best_view, extract_json, normalize, validate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENE_SCRIPT = os.path.join(HERE, "blender_scene.py")
@@ -92,6 +92,11 @@ def write_spec(question: str, subject: str = "", topic: str = "", answer: Option
             usage["out"] += getattr(u, "completion_tokens", 0) or 0
         raw = r.choices[0].message.content or ""
         spec = extract_json(raw)
+        if isinstance(spec, dict) and isinstance(spec.get("objects"), list):
+            v = best_view(spec)                   # fix a bad camera angle here instead of costing a retry
+            if v != spec.get("view", "iso"):
+                log(f"[animator] camera view {spec.get('view', 'iso')} -> {v} so nothing points at the lens")
+                spec["view"] = v
         errs = validate(spec, answer) if spec is not None else ["output was not valid JSON"]
         log(f"[animator] attempt {attempt}: {len(errs)} problem(s) in {time.time() - t:.1f}s")
         if not errs:
