@@ -1050,9 +1050,10 @@ def setup_camera(spec):
     tr.target, tr.track_axis, tr.up_axis = tgt, "TRACK_NEGATIVE_Z", "UP_Y"
     CTX.cam, CTX.cam_target = cam, tgt
     CTX.view = spec.get("view", "iso")
-    CTX.center, CTX.dist = center, radius * 2.3 + 1.8          # tight on the objects, room for the caption bars
+    CTX.center, CTX.dist = center, radius * 2.5 + 2.0          # tight on the objects, room for the caption bars
     CTX.ls = max(1.0, min(1.5, CTX.dist / 10.0))
     cam.location = center + VIEW_DIRS[spec.get("view", "iso")].normalized() * CTX.dist
+    CTX.cam_home = cam.location.copy()
     # lights: key + rim, both soft
     for name, loc, energy in (("key", (6, -6, 9), 3.0), ("rim", (-7, 5, 4), 1.2)):
         ld = bpy.data.lights.new(name, "SUN")
@@ -1114,7 +1115,52 @@ def key_scale(g, t, s):
     g.keyframe_insert("scale", frame=CTX.f(t))
 
 
+def riders(spec):
+    """Objects sitting on a rod that a beat swings (a centre-of-mass dot, a force at its tip): {rider id: (rod id, point)}.
+    The model writes them as separate objects at fixed positions, so without this they stay behind when the rod turns."""
+    objs = {o.get("id"): o for o in spec.get("objects") or []}
+    swung = {a.get("id") for b in spec.get("beats") or [] for a in b.get("do") or []
+             if isinstance(a, dict) and a.get("act") in ("rotate", "spin")}
+    moved = {a.get("id") for b in spec.get("beats") or [] for a in b.get("do") or []
+             if isinstance(a, dict) and a.get("act") in ("move", "along", "oscillate", "rotate", "spin")}
+    out = {}
+    for rid in swung:
+        r = objs.get(rid)
+        if not r or r.get("type") != "rod" or "from" not in r or "to" not in r:
+            continue
+        a, b = Vector(r["from"]), Vector(r["to"])
+        ab = b - a
+        if ab.length < 1e-6:
+            continue
+        for o in objs.values():
+            if o.get("id") in moved or o.get("id") in out or o.get("type") == "rod":
+                continue
+            p = o.get("pos") or o.get("from")
+            if not (isinstance(p, (list, tuple)) and len(p) == 3):
+                continue
+            p = Vector(p)
+            t = (p - a).dot(ab) / ab.length_squared
+            if -0.02 <= t <= 1.02 and (a + ab * t - p).length < 0.08 * max(1.0, ab.length) and (p - a).length > 1e-3:
+                out[o["id"]] = (rid, p)
+    return out
+
+
+def attach_riders(spec):
+    for oid, (rid, p) in riders(spec).items():
+        g, rod = CTX.groups.get(oid), CTX.groups.get(rid)
+        if g is None or rod is None:
+            continue
+        anchor = bpy.data.objects.new(oid + "_on_" + rid, None)
+        link(anchor, rod)
+        anchor.location = p - rod.location            # rod is unrotated at build time, so this is its local frame
+        c = g.constraints.new("COPY_LOCATION")       # rides the arc but keeps its own direction (gravity stays down)
+        c.target = anchor
+
+
 def animate(spec, timings):
+    attach_riders(spec)
+    CTX.moving = set(riders(spec)) | {a.get("id") for b in spec.get("beats") or [] for a in b.get("do") or []
+                                      if isinstance(a, dict) and a.get("act") in ("rotate", "spin")}
     first_seen = {}
     for j, b in enumerate(spec["beats"]):
         for sid in b.get("show") or []:
@@ -1227,15 +1273,23 @@ def flow_dots(oid, t0, t1):
 def camera_beat(b, t0, t1):
     cam, tgt = CTX.cam, CTX.cam_target
     mode = b.get("camera", "hold")
+    if any(isinstance(a, dict) and a.get("act") in ("rotate", "spin") for a in b.get("do") or []):
+        mode = "wide"
+    elif mode == "zoom" and b.get("target") in CTX.moving:
+        mode = "wide"                                  # it has swung away from where it was built; a zoom would aim at empty space                                  # a swing needs the whole arc on screen, not a zoomed or held close-up
     cam.keyframe_insert("location", frame=CTX.f(t0))
     tgt.keyframe_insert("location", frame=CTX.f(t0))
     if mode == "orbit":
         rel = cam.location - tgt.location
         cam.location = tgt.location + Matrix.Rotation(math.radians(25), 4, "Z") @ rel
+    elif mode == "wide":
+        tgt.location = CTX.center
+        cam.location = CTX.cam_home.copy()
     elif mode == "zoom" and b.get("target") in CTX.groups:
         p = CTX.groups[b["target"]].location
         tgt.location = p
-        cam.location = p + (cam.location - p).normalized() * max(CTX.dist * 0.85, 4.0)   # gentle: labels were laid out for the wide shot
+        # move straight in along the opening direction: aiming from a new angle rolls the picture (a top view spins 90°)
+        cam.location = p + (CTX.cam_home - CTX.center).normalized() * max(CTX.dist * 0.85, 4.0)   # gentle: labels were laid out for the wide shot
     elif mode in VIEW_DIRS:
         # Labels are laid out for the opening view; a hard cut to another side would push them onto the
         # diagram or off screen. Turn a requested view change into a gentle swing toward it (max 30°).

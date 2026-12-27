@@ -439,3 +439,24 @@ class AutoView(unittest.TestCase):
         self.assertTrue(S.visibility_problems(sp))
         self.assertEqual(S.best_view(sp), "front")
         self.assertEqual(S.visibility_problems(dict(sp, view="front")), [])
+
+
+@unittest.skipUnless(importlib.util.find_spec("bpy"), "Blender's bpy module not installed")
+class SwingRiders(unittest.TestCase):
+    SPEC = {"objects": [{"id": "rod", "type": "rod", "from": [0, 1, 0], "to": [0, -1, 0]},
+                        {"id": "pivot", "type": "point", "pos": [0, 1, 0]},
+                        {"id": "center", "type": "point", "pos": [0, 0, 0]},
+                        {"id": "g", "type": "arrow", "from": [0, -1, 0], "to": [0, -1.5, 0]},
+                        {"id": "far", "type": "point", "pos": [2, 0, 0]}],
+            "beats": [{"say": "x", "do": [{"act": "rotate", "id": "rod", "axis": "z", "deg": -90}]}]}
+
+    def test_things_on_a_swung_rod_ride_along(self):
+        from animator import blender_scene as B
+        r = B.riders(self.SPEC)
+        self.assertEqual(set(r), {"center", "g"})          # the pivot stays put, an object off the rod is left alone
+        self.assertEqual(r["center"][0], "rod")
+
+    def test_rod_scene_builds(self):
+        out = pipeline.run_blender({"spec": S.normalize(dict(self.SPEC, title="t", goal="g")),
+                                    "timings": [[0, 3]], "out": os.devnull, "dry": True}, log=lambda *a: None, timeout=240)
+        self.assertIn('"ok": true', out)
