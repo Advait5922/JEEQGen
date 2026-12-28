@@ -33,7 +33,7 @@ except ImportError:
     pass
 from animator import prompt as P
 from animator.schema import response_format
-from animator.spec import best_view, extract_json, normalize, validate
+from animator.spec import best_view, extract_json, fix_pivot_swing, normalize, validate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENE_SCRIPT = os.path.join(HERE, "blender_scene.py")
@@ -93,6 +93,9 @@ def write_spec(question: str, subject: str = "", topic: str = "", answer: Option
         raw = r.choices[0].message.content or ""
         spec = extract_json(raw)
         if isinstance(spec, dict) and isinstance(spec.get("objects"), list):
+            fixed = fix_pivot_swing(spec, question)   # a pivoted rod turns about its end: rebuild a spun or slid swing
+            if fixed:
+                log("[animator] pivot swing repaired: " + "; ".join(fixed))
             v = best_view(spec)                   # fix a bad camera angle here instead of costing a retry
             if v != spec.get("view", "iso"):
                 log(f"[animator] camera view {spec.get('view', 'iso')} -> {v} so nothing points at the lens")

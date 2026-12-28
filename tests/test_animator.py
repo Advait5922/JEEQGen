@@ -460,3 +460,25 @@ class SwingRiders(unittest.TestCase):
         out = pipeline.run_blender({"spec": S.normalize(dict(self.SPEC, title="t", goal="g")),
                                     "timings": [[0, 3]], "out": os.devnull, "dry": True}, log=lambda *a: None, timeout=240)
         self.assertIn('"ok": true', out)
+
+
+class PivotSwing(unittest.TestCase):
+    Q = ("A uniform rod of mass 2 kg and length 1 m is pivoted at one end and released from rest in the horizontal "
+         "position. Find its angular velocity when it becomes vertical.")
+
+    def test_spun_and_slid_rod_becomes_one_turn_about_its_end(self):
+        sp = json.load(open(os.path.join(ROOT, "tests", "data", "rod_spun_and_slid.json"), encoding="utf-8"))
+        self.assertTrue(S.fix_pivot_swing(sp, self.Q))
+        rod = next(o for o in sp["objects"] if o["id"] == "rod")
+        piv = next(o for o in sp["objects"] if o["id"] == "pivot")
+        self.assertEqual(piv["pos"], rod["from"])                                  # turns about its end
+        self.assertAlmostEqual(rod["from"][1], rod["to"][1])                       # starts horizontal (gravity is -y here)
+        acts = [a for b in sp["beats"] for a in b["do"] if a.get("id") == "rod"]
+        self.assertEqual(acts, [{"act": "rotate", "id": "rod", "axis": "z", "deg": -90.0}])   # no spin, no slide
+        sp["view"] = S.best_view(sp)
+        self.assertEqual(sp["view"], "top")
+        self.assertEqual(S.validate(S.normalize(sp)), [])
+
+    def test_other_scenes_are_left_alone(self):
+        sp = {"objects": [{"id": "b", "type": "block", "pos": [0, 0, 0]}], "beats": []}
+        self.assertEqual(S.fix_pivot_swing(sp, "A block slides down an incline."), [])
