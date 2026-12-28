@@ -1275,8 +1275,8 @@ def camera_beat(b, t0, t1):
     mode = b.get("camera", "hold")
     if any(isinstance(a, dict) and a.get("act") in ("rotate", "spin") for a in b.get("do") or []):
         mode = "wide"
-    elif mode == "zoom" and b.get("target") in CTX.moving:
-        mode = "wide"                                  # it has swung away from where it was built; a zoom would aim at empty space                                  # a swing needs the whole arc on screen, not a zoomed or held close-up
+    elif mode == "zoom" and CTX.moving:
+        mode = "wide"                                  # once something swings, a close-up cuts the arc (and the pivot) out of frame                                  # a swing needs the whole arc on screen, not a zoomed or held close-up
     cam.keyframe_insert("location", frame=CTX.f(t0))
     tgt.keyframe_insert("location", frame=CTX.f(t0))
     if mode == "orbit":

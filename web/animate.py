@@ -170,7 +170,8 @@ def _run(key: str, question: str, subject: str, topic: str):
                     stats = _remote(question, subject, topic, answer, out)
                     record_run(stats, key=key, question=question, subject=subject, source="worker")
                 except Exception as exc:
-                    if mode() != "local":
+                    # the laptop runs the same model, so a scene the model could not write would only fail again, slower
+                    if mode() != "local" or "could not write a valid scene" in str(exc):
                         raise
                     print(f"[animate] Colab worker failed ({exc}); making it on this machine instead", flush=True)
                     _alive.update(t=time.time(), ok=False)

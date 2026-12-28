@@ -446,3 +446,114 @@ def normalize(spec: dict) -> dict:
         b.setdefault("do", [])
         b.setdefault("camera", "hold")
     return s
+
+
+# ── pivoted rods: the model often draws the swing as a spin or a slide; rebuild it as one turn about the pivot ──
+
+_pv_AX = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
+
+
+def _pv_v(p):
+    return [float(c) for c in p] if isinstance(p, (list, tuple)) and len(p) == 3 else None
+
+
+def _pv_sub(a, b):
+    return [a[i] - b[i] for i in range(3)]
+
+
+def _pv_add(a, b, k=1.0):
+    return [a[i] + k * b[i] for i in range(3)]
+
+
+def _pv_norm(a):
+    n = math.sqrt(sum(c * c for c in a))
+    return [c / n for c in a] if n > 1e-9 else None
+
+
+def _pv_dom(a):
+    """The axis a vector mostly lies along, and its sign."""
+    i = max(range(3), key=lambda k: abs(a[k]))
+    return "xyz"[i], (1.0 if a[i] >= 0 else -1.0)
+
+
+def fix_pivot_swing(spec, question=""):
+    """A rod "pivoted at one end" must turn about that end. Snaps the pivot onto the rod's end, starts the rod
+    horizontal when the question says so, swaps any spin/slide of the rod for one 90° turn that ends hanging along
+    gravity, and puts the weight arrow at the centre. Returns the list of repairs made (empty when nothing changed)."""
+    q = (question or "").lower()
+    if not isinstance(spec, dict) or not re.search(r"pivot|hinge", q + json.dumps(spec.get("objects", ""))):
+        return []
+    objs = [o for o in spec.get("objects") or [] if isinstance(o, dict)]
+    rods = [o for o in objs if o.get("type") == "rod" and _pv_v(o.get("from")) and _pv_v(o.get("to"))]
+    if len(rods) != 1:
+        return []
+    rod = rods[0]
+    a, b = _pv_v(rod["from"]), _pv_v(rod["to"])
+    L = math.dist(a, b)
+    if L < 1e-6:
+        return []
+    done = []
+    piv = next((o for o in objs if o.get("type") == "point" and _pv_v(o.get("pos"))
+                and re.search(r"pivot|hinge", (str(o.get("id")) + " " + str(o.get("label") or "")).lower())), None)
+    # which end is the pivot: the end nearest the pivot marker, else "from"
+    if piv and math.dist(_pv_v(piv["pos"]), b) < math.dist(_pv_v(piv["pos"]), a):
+        a, b = b, a
+        done.append("pivot end made the rod's start")
+    if piv and math.dist(_pv_v(piv["pos"]), a) > 1e-3:
+        piv["pos"] = list(a)
+        done.append("pivot moved onto the rod's end")
+    # gravity: the weight arrow's direction if there is one, else down
+    wt = next((o for o in objs if o.get("type") == "arrow" and _pv_v(o.get("from")) and _pv_v(o.get("to"))
+               and re.search(r"\bmg\b|weight|gravity|^g$", (str(o.get("id")) + " " + " ".join(map(str, o.get("labels") or []))).lower())), None)
+    g = _pv_norm(_pv_sub(_pv_v(wt["to"]), _pv_v(wt["from"]))) if wt else None
+    if g is None:
+        g = [0.0, 0.0, -1.0]
+    gax, gs = _pv_dom(g)
+    g = [c * gs for c in _pv_AX[gax]]
+    d = _pv_norm(_pv_sub(b, a))
+    if "horizontal" in q and abs(sum(d[i] * g[i] for i in range(3))) > 0.5:
+        h = "x" if gax != "x" else "y"                 # lay it out sideways, at right angles to gravity
+        b = _pv_add(a, _pv_AX[h], L)
+        d = list(_pv_AX[h])
+        done.append("rod laid horizontal, as the question says")
+    rod["from"], rod["to"] = list(a), list(b)
+    # one turn from where it lies to hanging along gravity
+    cross = [d[1] * g[2] - d[2] * g[1], d[2] * g[0] - d[0] * g[2], d[0] * g[1] - d[1] * g[0]]
+    swing = None
+    if math.sqrt(sum(c * c for c in cross)) > 0.5:
+        ax, s = _pv_dom(cross)
+        swing = {"act": "rotate", "id": rod.get("id"), "axis": ax, "deg": 90 * s}
+    first = None
+    for j, beat in enumerate(spec.get("beats") or []):
+        acts = beat.get("do") or []
+        keep = []
+        for act in acts:
+            if isinstance(act, dict) and act.get("id") == rod.get("id") and act.get("act") in ("spin", "along", "move", "rotate", "oscillate"):
+                if first is None:
+                    first = j
+                continue
+            keep.append(act)
+        beat["do"] = keep
+    if swing:
+        beats = spec.get("beats") or []
+        said = next((j for j, bt in enumerate(beats) if re.search(r"fall|swing|rotat|turn", str(bt.get("say", "")).lower())), None)
+        if said is not None:     # swing while the narration talks about it
+            first = said
+        elif first is None:
+            first = min(2, len(beats) - 1)
+        if beats:
+            beats[first].setdefault("do", []).append(swing)
+            done.append(f"swing is one {swing['deg']:+.0f}° turn about {swing['axis']}")
+    if swing:   # an ω arrow along the axis would point at the lens: show it as the tip's motion at the bottom instead
+        for o in objs:
+            lab = (str(o.get("id")) + " " + " ".join(map(str, o.get("labels") or []))).lower()
+            if o.get("type") == "arrow" and o is not wt and re.search(r"ω|omega|angular|\bv\b|veloc", lab):
+                tip = _pv_add(a, g, L)
+                o["from"], o["to"] = tip, _pv_add(tip, d, -min(0.8, L * 0.4))
+                o.pop("length", None)
+                done.append("ω arrow drawn at the tip, in the plane of the swing")
+    if wt:   # weight acts at the centre, a short arrow along gravity
+        c = _pv_add(a, _pv_sub(b, a), 0.5)
+        wt["from"], wt["to"] = c, _pv_add(c, g, min(0.8, L * 0.4))
+        wt.pop("length", None)
+    return done
