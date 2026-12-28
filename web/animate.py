@@ -332,6 +332,8 @@ def _remote(question, subject, topic, answer, out):
                     for chunk in v.iter_bytes(1 << 16):
                         fh.write(chunk)
             os.replace(out + ".part", out)
+            if s.get("spec"):                       # keep the scene the model wrote, like local clips do, so a bad clip can be traced
+                json.dump(s["spec"], open(out[:-4] + ".json", "w", encoding="utf-8"))
             return s.get("stats") or {}
         if s["status"] == "error":
             raise RuntimeError(s.get("error") or "worker error")
