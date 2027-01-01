@@ -482,3 +482,14 @@ class PivotSwing(unittest.TestCase):
     def test_other_scenes_are_left_alone(self):
         sp = {"objects": [{"id": "b", "type": "block", "pos": [0, 0, 0]}], "beats": []}
         self.assertEqual(S.fix_pivot_swing(sp, "A block slides down an incline."), [])
+
+
+class MotionRound(unittest.TestCase):
+    def test_a_motion_question_needs_something_to_move(self):
+        from finetune.build_animator_dataset import motion_problems
+        still = {"beats": [{"do": [{"act": "pulse", "id": "a"}]}]}
+        moving = {"beats": [{"do": [{"act": "rotate", "id": "rod", "axis": "z", "deg": -90}]}]}
+        q = "A pendulum is released from 30 degrees. Find its speed at the bottom."
+        self.assertTrue(motion_problems(still, q))
+        self.assertEqual(motion_problems(moving, q), [])
+        self.assertEqual(motion_problems(still, "Find the capacitance of the arrangement."), [])

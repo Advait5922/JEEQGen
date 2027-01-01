@@ -35,7 +35,7 @@ try:
 except ImportError:
     pass
 from animator import prompt as P                                   # noqa: E402
-from animator.spec import extract_json, normalize, validate        # noqa: E402
+from animator.spec import best_view, extract_json, fix_pivot_swing, normalize, validate   # noqa: E402
 
 SYLLABUS = {
     "physics": ["Kinematics", "Newton's laws & friction", "Work, energy & power", "Rotational motion", "Gravitation",
@@ -50,6 +50,21 @@ SYLLABUS = {
 }
 WEIGHTS = {"physics": 0.55, "maths": 0.2, "chemistry": 0.25}     # physics has the most to show in 3D
 LEVELS = ["JEE Main", "JEE Advanced", "JEE Advanced"]
+
+# round 2: the set-ups the first model animated worst (it spun, slid or froze what should swing, roll or oscillate)
+MOTION = [
+    "rod pivoted at one end released from horizontal", "rod hinged at one end falling from vertical", "simple pendulum released from an angle",
+    "physical pendulum (disc or ring on a pivot)", "door or plank rotating about a hinge", "conical pendulum",
+    "Atwood machine with two masses over a pulley", "block on a table pulled by a hanging mass over a pulley",
+    "block on an incline connected over a pulley to a hanging mass", "cylinder or sphere rolling without slipping down an incline",
+    "disc rolling on a floor", "yo-yo or spool unwinding", "mass on a horizontal spring oscillating", "mass hanging on a vertical spring",
+    "two blocks connected by a spring", "block sliding on a rough incline", "projectile from a height", "projectile up an incline",
+    "ball in a vertical circle on a string", "car on a banked curve", "bead on a rotating ring", "particle on a rotating turntable",
+    "elastic collision of two balls on a line", "ball striking and sticking to a pivoted rod", "bullet into a suspended block",
+    "charged particle circling in a magnetic field", "rolling ball hitting a spring", "ladder sliding down a wall",
+]
+MOTION_HINT = ("Each question must involve visible MOTION of the described kind (something swings, rolls, slides, falls, "
+               "oscillates, orbits or collides) with the pivot, pulley, spring or surface stated explicitly. ")
 
 QGEN_SYSTEM = (
     "You write original JEE {level} {subject} questions on the topic '{topic}' whose situation can be SHOWN in a "
@@ -118,22 +133,26 @@ def jeeqgen_questions(db_path, limit):
     return out
 
 
-def fresh_questions(cli, model, n, seed=7):
+def fresh_questions(cli, model, n, seed=7, motion=False):
     rng = random.Random(seed)
     jobs = []
     while sum(j[3] for j in jobs) < n:
+        if motion:
+            jobs.append(("physics", rng.choice(MOTION), rng.choice(LEVELS), 4))
+            continue
         subj = rng.choices(list(WEIGHTS), weights=list(WEIGHTS.values()))[0]
         jobs.append((subj, rng.choice(SYLLABUS[subj]), rng.choice(LEVELS), 5))
     out = []
 
     def one(job):
         subj, topic, level, k = job
-        txt, usage = call(cli, model, [{"role": "system", "content": QGEN_SYSTEM.format(level=level, subject=subj, topic=topic, k=k)},
+        sysmsg = QGEN_SYSTEM.format(level=level, subject=subj, topic=topic, k=k) + (" " + MOTION_HINT if motion else "")
+        txt, usage = call(cli, model, [{"role": "system", "content": sysmsg},
                                    {"role": "user", "content": f"Write {k} varied questions."}], temperature=1.0)
         _count(usage)
         d = extract_json(txt) or {}
         return [{"question": q.get("question", ""), "answer": q.get("answer"), "subject": subj, "topic": topic,
-                 "source": "teacher"} for q in d.get("questions", []) if isinstance(q, dict) and len(q.get("question", "")) > 40]
+                 "source": "motion" if motion else "teacher"} for q in d.get("questions", []) if isinstance(q, dict) and len(q.get("question", "")) > 40]
 
     with cf.ThreadPoolExecutor(8) as ex:
         for qs in ex.map(one, jobs):
@@ -185,7 +204,12 @@ def write_one(cli, model, item, dry_blender=False):
         txt, usage = call(cli, model, msgs, json_mode=SCENE_JSON_MODE, temperature=0.6)
         _count(usage)
         spec = extract_json(txt)
+        if isinstance(spec, dict) and isinstance(spec.get("objects"), list):
+            fix_pivot_swing(spec, item["question"])       # same repairs the app makes, so the targets match what ships
+            spec["view"] = best_view(spec)
         errs = validate(spec, item.get("answer")) if spec else ["output was not valid JSON"]
+        if spec and not errs:
+            errs = motion_problems(spec, item["question"])
         if not errs and dry_blender:
             try:
                 from animator.pipeline import dry_run
@@ -197,6 +221,21 @@ def write_one(cli, model, item, dry_blender=False):
             return {"ok": True, "spec": spec, "attempts": attempt + 1}
         msgs += [{"role": "assistant", "content": (txt or "")[:6000]}, {"role": "user", "content": P.repair_msg(errs)}]
     return {"ok": False, "errors": errs}
+
+
+MOVES = ("move", "along", "rotate", "spin", "oscillate", "orbit", "roll", "swing", "fall", "path")
+MOTION_WORDS = re.compile(r"\b(swing|swings|rolls?|rolling|slides?|sliding|falls?|falling|oscillat\w*|released|projected|thrown|"
+                          r"collid\w*|strikes?|orbit\w*|revolv\w*|rotat\w*|pendulum|unwind\w*)\b", re.I)
+
+
+def motion_problems(spec, question):
+    """A question about something moving must get a scene where something moves."""
+    if not MOTION_WORDS.search(question or ""):
+        return []
+    acts = [a.get("act", "") for b in spec.get("beats") or [] for a in b.get("do") or [] if isinstance(a, dict)]
+    if not any(any(m in str(a) for m in MOVES) for a in acts):
+        return ["the question describes motion but no beat moves anything: show it with move/along/rotate/oscillate"]
+    return []
 
 
 def to_chat(item, spec):
@@ -221,6 +260,7 @@ def main():
     ap.add_argument("--val", type=float, default=0.06)
     ap.add_argument("--seed-pairs", default=None, help="already-validated pairs.jsonl files (comma list) to start from")
     ap.add_argument("--split-only", action="store_true", help="only rebuild train/val from pairs.jsonl")
+    ap.add_argument("--motion", type=int, default=0, help="add this many motion-focused pairs (round 2) on top of the seeds")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     good_path, bad_path, q_path = (os.path.join(a.out, f) for f in ("pairs.jsonl", "rejected.jsonl", "questions.jsonl"))
@@ -230,6 +270,8 @@ def main():
     # 1. questions (cached)
     if os.path.exists(q_path):
         questions = [json.loads(l) for l in open(q_path, encoding="utf-8")]
+    elif a.motion:
+        questions = []                                     # round 2: the old pairs come in as seeds, only motion is new
     else:
         questions = jeeqgen_questions(a.from_jeeqgen, a.jeeqgen_max) if a.from_jeeqgen else []
         need = int(a.n * 1.35) - len(questions)            # ~25% of pairs fail the checks
@@ -247,6 +289,16 @@ def main():
         with open(q_path, "w", encoding="utf-8") as fh:
             for q in questions:
                 fh.write(json.dumps(q, ensure_ascii=False) + "\n")
+    mq_path = os.path.join(a.out, "motion_questions.jsonl")
+    if a.motion and not os.path.exists(mq_path):
+        print(f"[dataset] asking the teacher for {int(a.motion * 1.5)} motion questions...", flush=True)
+        have = {fingerprint(q["question"]) for q in questions}
+        mq = [q for q in fresh_questions(qcli, qmodel, int(a.motion * 1.5), seed=29, motion=True) if fingerprint(q["question"]) not in have]
+        with open(mq_path, "w", encoding="utf-8") as fh:
+            for q in mq:
+                fh.write(json.dumps(q, ensure_ascii=False) + "\n")
+    if a.motion:
+        questions = [json.loads(l) for l in open(mq_path, encoding="utf-8")] + questions   # motion first, so they fill the target
     print(f"[dataset] {len(questions)} questions", flush=True)
 
     # 2. scenes (resumable)
@@ -263,7 +315,9 @@ def main():
                     try:
                         r = json.loads(l)
                         r["fp"] = r.get("fp") or fingerprint(r["question"])
-                        if r["fp"] in have or validate(r["spec"], r.get("answer")):
+                        fix_pivot_swing(r["spec"], r["question"])    # old pairs get today's repairs and camera rules too
+                        r["spec"]["view"] = best_view(r["spec"])
+                        if r["fp"] in have or validate(r["spec"], r.get("answer")) or motion_problems(r["spec"], r["question"]):
                             continue
                         have.add(r["fp"])
                         g.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -280,6 +334,10 @@ def main():
                 except Exception:
                     pass
     n_good = sum(1 for _ in open(good_path, encoding="utf-8")) if os.path.exists(good_path) else 0
+    if a.motion:
+        seeded = sum(1 for l in open(good_path, encoding="utf-8") if '"source": "motion"' not in l) if n_good else 0
+        a.n = seeded + a.motion                             # stop once this many NEW motion pairs are in
+        print(f"[dataset] target: {seeded} kept old pairs + {a.motion} motion pairs", flush=True)
     todo = [] if a.split_only else [q for q in questions if fingerprint(q["question"]) not in done]
     lock = threading.Lock()
     t0 = time.time()
